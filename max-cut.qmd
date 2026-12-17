@@ -50,7 +50,7 @@ $$
 $$
 :::
 
-**Where the $\tfrac14$ comes from.** For an edge, $1-x_ix_j$ is $2$ if the endpoints disagree and $0$ otherwise. The ordered sum also counts every edge twice, as $(i,j)$ and $(j,i)$. Using $\sum_{i,j}A_{ij}=2|E|$,
+For an edge, $1-x_ix_j$ is $2$ if the endpoints disagree and $0$ otherwise. The ordered sum also counts every edge twice, as $(i,j)$ and $(j,i)$. Using $\sum_{i,j}A_{ij}=2|E|$,
 $$
 \CUT(G,x)=\tfrac12|E|-\tfrac14\ip{Ax}{x},\qquad\text{so}\qquad \MC(G)=\tfrac12|E|+\tfrac14\INT(-A).
 $$
