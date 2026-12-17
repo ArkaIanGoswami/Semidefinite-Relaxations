@@ -28,7 +28,7 @@ One identity about the signs of correlated Gaussians then measures exactly how m
 ![The whole method on the 5-cycle. (a) A maximum cut: 4 of the 5 edges are cut. (b) The SDP optimum puts adjacent vertices $144^\circ$ apart. (c) A random line through the origin assigns the signs, which recovers a maximum cut.](figures/pipeline.svg){#fig-pipeline width="640px" fig-alt="Three panels: a five-cycle with a maximum cut, the SDP solution drawn as five unit vectors forming a pentagram, and the same vectors coloured by which side of a random line they fall on."}
 
 ## Quadratic optimization over the cube
-First we provide a very short proof of rotation invariance of Gaussian vectors to start off. Let $Q \in \R^{n \times n}$ be any orthogonal matrix with $Q^\topQ = I_n$ and $g \sim \mathcal N(0,In)$ denote a standard normal Gaussian vector. Such orthogonal transformations preserve Euclidean norm because $||Qg||_2 = g^\top Q^\top Qg$ = ||g||_2. Now  through a change-of-variables argument
+First we provide a very short proof of rotation invariance of Gaussian vectors to start off. Let $Q \in \R^{n \times n}$ be any orthogonal matrix with $Q^\to pQ = I_n$ and $g \sim \mathcal N(0,In)$ denote a standard normal Gaussian vector. Such orthogonal transformations preserve Euclidean norm because $||Qg||_2 = g^\top Q^\top Qg$ = ||g||_2. Now  through a change-of-variables argument
 $$
 f_{QG}(z) = f_{QG} (Q^{-1}z) |\mathbf{det}(Q^{-1})| = f_G(z) \implies QG = \overset{d}{=} G
 $$
