@@ -1,0 +1,890 @@
+<!DOCTYPE html>
+<html xmlns="http://www.w3.org/1999/xhtml" lang="en" xml:lang="en"><head>
+
+<meta charset="utf-8">
+<meta name="generator" content="quarto-1.11.9">
+
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
+
+
+<title>Max-cut and the Goemans–Williamson algorithm – Semidefinite relaxations</title>
+<style>
+/* Default styles provided by pandoc.
+** See https://pandoc.org/MANUAL.html#variables-for-html for config info.
+*/
+span.smallcaps{font-variant: small-caps;}
+div.columns{display: flex; gap: 1.5em;}
+div.column{flex: auto;}
+@media screen {
+div.columns{gap: min(4vw, 1.5em);}
+div.column{overflow-x: auto;}
+}
+div.hanging-indent{margin-left: 1.5em; text-indent: -1.5em;}
+ul.task-list{list-style: none;}
+ul.task-list li input[type="checkbox"] {
+  width: 0.8em;
+  margin: 0 0.8em 0.2em -1em; /* quarto-specific, see https://github.com/quarto-dev/quarto-cli/issues/4556 */ 
+  vertical-align: middle;
+}
+</style>
+
+
+<script src="site_libs/quarto-nav/quarto-nav.js"></script>
+<script src="site_libs/quarto-nav/headroom.min.js"></script>
+<script src="site_libs/clipboard/clipboard.min.js"></script>
+<script src="site_libs/quarto-search/autocomplete.umd.js"></script>
+<script src="site_libs/quarto-search/fuse.min.js"></script>
+<script src="site_libs/quarto-search/quarto-search.js"></script>
+<meta name="quarto:offset" content="./">
+<script src="site_libs/quarto-html/quarto.js" type="module"></script>
+<script src="site_libs/quarto-html/tabsets/tabsets.js" type="module"></script>
+<script src="site_libs/quarto-html/scrollable-regions/scrollable-regions.js" type="module"></script>
+<script src="site_libs/quarto-html/popper.min.js"></script>
+<script src="site_libs/quarto-html/tippy.umd.min.js"></script>
+<script src="site_libs/quarto-html/anchor.min.js"></script>
+<link href="site_libs/quarto-html/tippy.css" rel="stylesheet">
+<link href="site_libs/quarto-html/quarto-syntax-highlighting-63b5708e65d6cd79cd7618c58d0c21e7.css" rel="stylesheet" id="quarto-text-highlighting-styles">
+<script src="site_libs/bootstrap/bootstrap.min.js"></script>
+<link href="site_libs/bootstrap/bootstrap-icons.css" rel="stylesheet">
+<link href="site_libs/bootstrap/bootstrap-2f26042ee04390a409193c36bb3e8631.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
+<script id="quarto-search-options" type="application/json">{
+  "location": "navbar",
+  "copy-button": false,
+  "collapse-after": 3,
+  "panel-placement": "end",
+  "type": "overlay",
+  "limit": 50,
+  "keyboard-shortcut": [
+    "f",
+    "/",
+    "s"
+  ],
+  "show-item-context": false,
+  "language": {
+    "search-no-results-text": "No results",
+    "search-matching-documents-text": "matching documents",
+    "search-copy-link-title": "Copy link to search",
+    "search-hide-matches-text": "Hide additional matches",
+    "search-more-match-text": "more match in this document",
+    "search-more-matches-text": "more matches in this document",
+    "search-clear-button-title": "Clear",
+    "search-text-placeholder": "",
+    "search-detached-cancel-button-title": "Cancel",
+    "search-submit-button-title": "Submit",
+    "search-label": "Search"
+  }
+}</script>
+<style>html{ scroll-behavior: smooth; }</style>
+
+  <script src="https://cdnjs.cloudflare.com/polyfill/v3/polyfill.min.js?features=es6"></script>
+  <script defer="" src="https://cdn.jsdelivr.net/npm/mathjax@4/tex-chtml.js" type="text/javascript"></script>
+
+<script type="text/javascript">
+const typesetMath = (el) => {
+  if (window.MathJax) {
+    // MathJax Typeset
+    window.MathJax.typeset([el]);
+  } else if (window.katex) {
+    // KaTeX Render
+    var mathElements = el.getElementsByClassName("math");
+    var macros = [];
+    for (var i = 0; i < mathElements.length; i++) {
+      var texText = mathElements[i].firstChild;
+      if (mathElements[i].tagName == "SPAN" && texText && texText.data) {
+        window.katex.render(texText.data, mathElements[i], {
+          displayMode: mathElements[i].classList.contains('display'),
+          throwOnError: false,
+          macros: macros,
+          fleqn: false
+        });
+      }
+    }
+  }
+}
+window.Quarto = {
+  typesetMath
+};
+</script>
+
+<link rel="stylesheet" href="styles.css">
+</head>
+
+<body class="nav-fixed quarto-light"><a id="quarto-skip-link" class="visually-hidden-focusable" href="#quarto-document-content">Skip to main content</a>
+
+<div id="quarto-search-results"></div>
+  <header id="quarto-header" class="headroom fixed-top">
+    <nav class="navbar navbar-expand-lg " data-bs-theme="dark" aria-label="Site">
+      <div class="navbar-container container-fluid">
+      <div class="navbar-brand-container mx-auto">
+    <a class="navbar-brand" href="./index.html">
+    <span class="navbar-title">Semidefinite relaxations</span>
+    </a>
+  </div>
+          <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarCollapse" aria-controls="navbarCollapse" aria-expanded="false" aria-label="Toggle navigation" onclick="if (window.quartoToggleHeadroom) { window.quartoToggleHeadroom(); }">
+  <span class="navbar-toggler-icon"></span>
+</button>
+          <div class="collapse navbar-collapse" id="navbarCollapse">
+            <ul class="navbar-nav navbar-nav-scroll me-auto">
+  <li class="nav-item">
+    <a class="nav-link active" href="./max-cut.html" aria-current="page"> 
+<span class="menu-text">Max-cut</span></a>
+  </li>  
+  <li class="nav-item">
+    <a class="nav-link" href="./grothendieck.html"> 
+<span class="menu-text">Grothendieck’s inequality</span></a>
+  </li>  
+  <li class="nav-item">
+    <a class="nav-link" href="./animations/grothendieck-sdp.html"> 
+<span class="menu-text">Animation</span></a>
+  </li>  
+</ul>
+          </div> <!-- /navcollapse -->
+            <div class="quarto-navbar-tools">
+</div>
+            <div id="quarto-search" class="" title="Search"></div>
+      </div> <!-- /container-fluid -->
+    </nav>
+</header>
+<!-- content -->
+<div id="quarto-content" class="quarto-container page-columns page-rows-contents page-layout-article page-navbar">
+<!-- sidebar -->
+<!-- margin-sidebar -->
+    <div id="quarto-margin-sidebar" class="sidebar margin-sidebar">
+        <nav id="TOC" role="doc-toc" aria-labelledby="toc-title" class="toc-active">
+    <h2 id="toc-title">On this page</h2>
+   
+  <ul>
+  <li><a href="#the-idea" id="toc-the-idea" class="nav-link active" data-scroll-target="#the-idea">The idea</a></li>
+  <li><a href="#quadratic-optimization-over-the-cube" id="toc-quadratic-optimization-over-the-cube" class="nav-link" data-scroll-target="#quadratic-optimization-over-the-cube"><span class="header-section-number">1</span> Quadratic optimization over the cube</a></li>
+  <li><a href="#the-semidefinite-relaxation" id="toc-the-semidefinite-relaxation" class="nav-link" data-scroll-target="#the-semidefinite-relaxation"><span class="header-section-number">2</span> The semidefinite relaxation</a></li>
+  <li><a href="#rounding-by-a-random-hyperplane" id="toc-rounding-by-a-random-hyperplane" class="nav-link" data-scroll-target="#rounding-by-a-random-hyperplane"><span class="header-section-number">3</span> Rounding by a random hyperplane</a></li>
+  <li><a href="#the-goemanswilliamson-algorithm" id="toc-the-goemanswilliamson-algorithm" class="nav-link" data-scroll-target="#the-goemanswilliamson-algorithm"><span class="header-section-number">4</span> The Goemans–Williamson algorithm</a></li>
+  <li><a href="#beyond-max-cut" id="toc-beyond-max-cut" class="nav-link" data-scroll-target="#beyond-max-cut"><span class="header-section-number">5</span> Beyond max-cut</a></li>
+  <li><a href="#takeaways" id="toc-takeaways" class="nav-link" data-scroll-target="#takeaways">Takeaways</a></li>
+  <li><a href="#references" id="toc-references" class="nav-link" data-scroll-target="#references">References</a></li>
+  </ul>
+</nav>
+    </div>
+<!-- main -->
+<main class="content" id="quarto-document-content" tabindex="-1">
+
+<header id="title-block-header" class="quarto-title-block default">
+<div class="quarto-title">
+<h1 class="title">Max-cut and the Goemans–Williamson algorithm</h1>
+</div>
+
+
+
+<div class="quarto-title-meta">
+
+    
+  
+    
+  </div>
+  
+
+
+</header>
+
+
+<div class="hidden">
+<p><span class="math display">\[
+\newcommand{\R}{\mathbb{R}}
+\newcommand{\E}{\mathbb{E}}
+\newcommand{\ip}[2]{\langle #1,#2\rangle}
+\newcommand{\sgn}{\operatorname{sgn}}
+\newcommand{\INT}{\operatorname{INT}}
+\newcommand{\SDP}{\operatorname{SDP}}
+\newcommand{\CUT}{\operatorname{CUT}}
+\newcommand{\MC}{\operatorname{MAX\text{-}CUT}}
+\newcommand{\rank}{\operatorname{rank}}
+\]</span></p>
+</div>
+<section id="the-idea" class="level2 unnumbered">
+<h2 class="unnumbered anchored" data-anchor-id="the-idea">The idea</h2>
+<p>Many combinatorial problems ask for the best choice of signs <span class="math inline">\(x\in\{-1,1\}^n\)</span> for a quadratic objective. Such problems are not convex and are usually NP-hard. The strategy has three moves (<a href="#fig-pipeline" class="quarto-xref">Figure&nbsp;1</a>): <em>relax</em> by letting each sign become a unit vector, which gives a convex semidefinite program; <em>solve</em> the relaxation in polynomial time; and <em>round</em> back to signs by cutting the vectors with a random hyperplane. A Gaussian vector looks the same in every direction, so the rounding only sees the angles between vectors. One identity about the signs of correlated Gaussians then measures exactly how much the rounding loses.</p>
+<div id="fig-pipeline" class="quarto-float quarto-figure quarto-figure-center anchored" alt="Three panels: a five-cycle with a maximum cut, the SDP solution drawn as five unit vectors forming a pentagram, and the same vectors coloured by which side of a random line they fall on.">
+<figure class="quarto-float quarto-float-fig figure">
+<div aria-describedby="fig-pipeline-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<img src="figures/pipeline.svg" class="img-fluid figure-img" alt="Three panels: a five-cycle with a maximum cut, the SDP solution drawn as five unit vectors forming a pentagram, and the same vectors coloured by which side of a random line they fall on." width="640">
+</div>
+<figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-pipeline-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Figure&nbsp;1: The whole method on the 5-cycle. (a) A maximum cut: 4 of the 5 edges are cut. (b) The SDP optimum puts adjacent vertices <span class="math inline">\(144^\circ\)</span> apart. (c) A random line through the origin assigns the signs, which recovers a maximum cut.
+</figcaption>
+</figure>
+</div>
+</section>
+<section id="quadratic-optimization-over-the-cube" class="level2" data-number="1">
+<h2 data-number="1" class="anchored" data-anchor-id="quadratic-optimization-over-the-cube"><span class="header-section-number">1</span> Quadratic optimization over the cube</h2>
+<p>For a symmetric <span class="math inline">\(A\in\R^{n\times n}\)</span>, the problem is <span class="math display">\[
+\INT(A):=\max_{x\in\{-1,1\}^n}\ip{Ax}{x}=\max_{x\in\{-1,1\}^n}\sum_{i,j}A_{ij}x_ix_j .
+\]</span> The feasible set is the <span class="math inline">\(2^n\)</span> corners of a cube, so there is no convexity to use. Computing <span class="math inline">\(\INT(A)\)</span> is NP-hard in general, and max-cut is the standard example.</p>
+<div id="def-maxcut" class="theorem definition">
+<p><span class="theorem-title"><strong>Definition 1 (Maximum cut)</strong></span> Let <span class="math inline">\(G=(V,E)\)</span> be a simple graph on <span class="math inline">\(V=\{1,\dots,n\}\)</span> with adjacency matrix <span class="math inline">\(A\)</span>. A sign vector <span class="math inline">\(x\in\{-1,1\}^n\)</span> splits <span class="math inline">\(V\)</span> into two sides, and <span class="math display">\[
+\begin{gathered}
+\CUT(G,x)=\#\bigl\{\{i,j\}\in E:\ x_i\neq x_j\bigr\}=\tfrac14\sum_{i,j}A_{ij}(1-x_ix_j),\\[2pt]
+\MC(G)=\max_{x}\CUT(G,x).
+\end{gathered}
+\]</span></p>
+</div>
+<p><strong>Where the <span class="math inline">\(\tfrac14\)</span> comes from.</strong> For an edge, <span class="math inline">\(1-x_ix_j\)</span> is <span class="math inline">\(2\)</span> if the endpoints disagree and <span class="math inline">\(0\)</span> otherwise. The ordered sum also counts every edge twice, as <span class="math inline">\((i,j)\)</span> and <span class="math inline">\((j,i)\)</span>. Using <span class="math inline">\(\sum_{i,j}A_{ij}=2|E|\)</span>, <span class="math display">\[
+\CUT(G,x)=\tfrac12|E|-\tfrac14\ip{Ax}{x},\qquad\text{so}\qquad \MC(G)=\tfrac12|E|+\tfrac14\INT(-A).
+\]</span> A large cut means making <span class="math inline">\(\ip{Ax}{x}\)</span> as negative as possible, so neighbours should have opposite signs.</p>
+<div id="fig-cut" class="quarto-float quarto-figure quarto-figure-center anchored" alt="Eight vertices split into a side with x_i = +1 and a side with x_i = -1; six edges cross between the sides and are highlighted.">
+<figure class="quarto-float quarto-float-fig figure">
+<div aria-describedby="fig-cut-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<img src="figures/cut.svg" class="img-fluid figure-img" alt="Eight vertices split into a side with x_i = +1 and a side with x_i = -1; six edges cross between the sides and are highlighted." width="300">
+</div>
+<figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-cut-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Figure&nbsp;2: A cut. The highlighted edges join vertices with opposite signs, so here <span class="math inline">\(\CUT(G,x)=6\)</span>. The positions of the vertices mean nothing; any of the <span class="math inline">\(2^n\)</span> sign vectors is allowed.
+</figcaption>
+</figure>
+</div>
+<div id="prp-random" class="theorem proposition">
+<p><span class="theorem-title"><strong>Proposition 1 (Random cut)</strong></span> If <span class="math inline">\(x\)</span> is uniform on <span class="math inline">\(\{-1,1\}^n\)</span>, then <span class="math inline">\(\E\,\CUT(G,x)=\tfrac12|E|\ge\tfrac12\MC(G)\)</span>.</p>
+</div>
+<div class="proof">
+<p><span class="proof-title"><em>Proof</em>. </span>For <span class="math inline">\(i\ne j\)</span>, <span class="math inline">\(\E x_ix_j=0\)</span>, and <span class="math inline">\(A_{ii}=0\)</span>. So <span class="math inline">\(\E\,\CUT=\frac14\sum_{i,j}A_{ij}=\frac12|E|\)</span>. Finally, <span class="math inline">\(\MC(G)\le|E|\)</span>.</p>
+</div>
+<p>This shows that <em>every</em> graph has a cut containing at least half of its edges, without constructing one. The random cut ignores the graph completely, and <span class="math inline">\(\tfrac12\)</span> is the best that ignoring the graph can guarantee: on a complete bipartite graph <span class="math inline">\(\MC(G)=|E|\)</span>, but a random cut still averages <span class="math inline">\(|E|/2\)</span>. Repeating the experiment and keeping the best cut gives a <span class="math inline">\((\tfrac12-\varepsilon)\)</span>-approximation with high probability. Beating <span class="math inline">\(\tfrac12\)</span> requires using <span class="math inline">\(A\)</span>.</p>
+</section>
+<section id="the-semidefinite-relaxation" class="level2" data-number="2">
+<h2 data-number="2" class="anchored" data-anchor-id="the-semidefinite-relaxation"><span class="header-section-number">2</span> The semidefinite relaxation</h2>
+<p>A sign is a unit vector in <span class="math inline">\(\R^1\)</span>. Letting each <span class="math inline">\(x_i\)</span> be a unit vector <span class="math inline">\(X_i\in S^{n-1}\)</span> instead gives <span class="math display">\[
+\SDP(A):=\max\Bigl\{\sum_{i,j}A_{ij}\ip{X_i}{X_j}\ :\ X_1,\dots,X_n\in S^{n-1}\Bigr\}\ \ge\ \INT(A),
+\]</span> because every sign vector is still feasible (take <span class="math inline">\(X_i=x_ie_1\)</span>). Working in dimension <span class="math inline">\(n\)</span> costs nothing, since <span class="math inline">\(n\)</span> vectors always fit in an <span class="math inline">\(n\)</span>-dimensional subspace.</p>
+<div id="lem-gram" class="theorem lemma">
+<p><span class="theorem-title"><strong>Lemma 1 (Gram matrices)</strong></span> <span class="math inline">\(X\in\R^{n\times n}\)</span> is the Gram matrix <span class="math inline">\(X_{ij}=\ip{X_i}{X_j}\)</span> of unit vectors in <span class="math inline">\(\R^n\)</span> if and only if <span class="math inline">\(X\succeq0\)</span> and <span class="math inline">\(X_{ii}=1\)</span> for all <span class="math inline">\(i\)</span>. The vectors can be taken to be the columns of <span class="math inline">\(X^{1/2}\)</span>.</p>
+</div>
+<div class="proof">
+<p><span class="proof-title"><em>Proof</em>. </span>If <span class="math inline">\(M\)</span> has columns <span class="math inline">\(X_i\)</span>, then <span class="math inline">\(X=M^{\mathsf T}M\)</span> and <span class="math inline">\(\ip{Xa}{a}=\|Ma\|^2\ge0\)</span>. Conversely, take <span class="math inline">\(M=X^{1/2}\)</span>.</p>
+</div>
+<p>With <span class="math inline">\(\ip{A}{X}=\operatorname{tr}(AX)\)</span>, the relaxation becomes a linear objective over a compact convex set: <span class="math display">\[
+\SDP(A)=\max\bigl\{\ip{A}{X}:\ X\succeq0,\ X_{ii}=1\ \forall i\bigr\}.
+\]</span></p>
+<p><strong>What was dropped.</strong> A sign vector gives the rank-one matrix <span class="math inline">\(X=xx^{\mathsf T}\)</span>, which is PSD with unit diagonal. So <span class="math inline">\(\INT(A)\)</span> is the <em>same</em> problem with the extra constraint <span class="math inline">\(\rank X=1\)</span>. The relaxation just forgets the rank constraint, which was the only non-convex ingredient.</p>
+<div id="def-sdp" class="theorem definition">
+<p><span class="theorem-title"><strong>Definition 2 (Semidefinite program)</strong></span> Maximize <span class="math inline">\(\ip{A}{X}\)</span> subject to <span class="math inline">\(X\succeq0\)</span> and <span class="math inline">\(\ip{B_k}{X}=b_k\)</span> for <span class="math inline">\(k=1,\dots,m\)</span>. Our relaxation is the case <span class="math inline">\(B_k=e_ke_k^{\mathsf T}\)</span>, <span class="math inline">\(b_k=1\)</span>.</p>
+</div>
+<p>SDPs can be solved to accuracy <span class="math inline">\(\varepsilon\)</span> in polynomial time, for example by interior-point methods. Two questions remain: how much larger than <span class="math inline">\(\INT(A)\)</span> can <span class="math inline">\(\SDP(A)\)</span> be, and how do we turn vectors back into signs?</p>
+</section>
+<section id="rounding-by-a-random-hyperplane" class="level2" data-number="3">
+<h2 data-number="3" class="anchored" data-anchor-id="rounding-by-a-random-hyperplane"><span class="header-section-number">3</span> Rounding by a random hyperplane</h2>
+<p>Given unit vectors <span class="math inline">\(X_1,\dots,X_n\)</span>, draw <span class="math inline">\(g\sim N(0,I_n)\)</span> and set <span class="math inline">\(x_i=\sgn\ip{X_i}{g}\)</span>. The hyperplane <span class="math inline">\(g^\perp\)</span> cuts the sphere into two hemispheres, and each vector takes the sign of its hemisphere. Vectors at a small angle usually end up on the same side, and nearly opposite vectors are usually separated.</p>
+<div id="lem-identity" class="theorem lemma">
+<p><span class="theorem-title"><strong>Lemma 2 (Grothendieck’s identity)</strong></span> For <span class="math inline">\(g\sim N(0,I_n)\)</span> and <span class="math inline">\(u,v\in S^{n-1}\)</span>, <span class="math display">\[
+\E\bigl[\sgn\ip{g}{u}\,\sgn\ip{g}{v}\bigr]=\frac{2}{\pi}\arcsin\ip{u}{v}.
+\]</span></p>
+</div>
+<div class="proof">
+<p><span class="proof-title"><em>Proof</em>. </span><em>Sketch.</em> Only the projection of <span class="math inline">\(g\)</span> onto <span class="math inline">\(\mathrm{span}\{u,v\}\)</span> matters. That projection is a standard Gaussian in the plane, so its direction is uniform. Let <span class="math inline">\(\theta=\arccos\ip{u}{v}\)</span>. The two signs differ exactly when the line <span class="math inline">\(g^\perp\)</span> passes between <span class="math inline">\(u\)</span> and <span class="math inline">\(v\)</span> (<a href="#fig-wedge" class="quarto-xref">Figure&nbsp;3</a>), which has probability <span class="math inline">\(\theta/\pi\)</span>. So the expectation is <span class="math inline">\((1-\tfrac{\theta}{\pi})-\tfrac{\theta}{\pi}=1-\tfrac{2\theta}{\pi}=\tfrac{2}{\pi}\arcsin(\cos\theta)\)</span>.</p>
+</div>
+<div id="fig-wedge" class="quarto-float quarto-figure quarto-figure-center anchored" alt="Two unit vectors u and v at angle theta, with the double wedge between them shaded and a dashed random line passing through it.">
+<figure class="quarto-float quarto-float-fig figure">
+<div aria-describedby="fig-wedge-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<img src="figures/wedge.svg" class="img-fluid figure-img" alt="Two unit vectors u and v at angle theta, with the double wedge between them shaded and a dashed random line passing through it." width="380">
+</div>
+<figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-wedge-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Figure&nbsp;3: The line <span class="math inline">\(g^\perp\)</span> has a uniformly random direction. It separates <span class="math inline">\(u\)</span> from <span class="math inline">\(v\)</span> exactly when it falls in the shaded double wedge, which covers <span class="math inline">\(2\theta\)</span> of the full <span class="math inline">\(2\pi\)</span>.
+</figcaption>
+</figure>
+</div>
+<p><strong>Linear vs.&nbsp;sign correlations.</strong> Without signs we would have <span class="math inline">\(\E\ip{g}{u}\ip{g}{v}=\ip{u}{v}\)</span>. Taking signs replaces the correlation <span class="math inline">\(t\)</span> by <span class="math inline">\(\tfrac{2}{\pi}\arcsin t\)</span> (<a href="#fig-arcsine" class="quarto-xref">Figure&nbsp;4 (a)</a>). The two agree at <span class="math inline">\(t\in\{-1,0,1\}\)</span>. In between, <span class="math inline">\(\arcsin\)</span> is convex on <span class="math inline">\([0,1]\)</span>, so <span class="math inline">\(|\tfrac2\pi\arcsin t|\le|t|\)</span>: rounding pulls correlations toward zero. That shrinkage is the whole cost of rounding.</p>
+</section>
+<section id="the-goemanswilliamson-algorithm" class="level2" data-number="4">
+<h2 data-number="4" class="anchored" data-anchor-id="the-goemanswilliamson-algorithm"><span class="header-section-number">4</span> The Goemans–Williamson algorithm</h2>
+<p>Applying the relaxation to the cut objective gives <span class="math display">\[
+\SDP(G):=\max\Bigl\{\tfrac14\sum_{i,j}A_{ij}\bigl(1-\ip{X_i}{X_j}\bigr):\ X_i\in S^{n-1}\Bigr\}\ \ge\ \MC(G).
+\]</span> If <span class="math inline">\(\theta_{ij}\)</span> is the angle between <span class="math inline">\(X_i\)</span> and <span class="math inline">\(X_j\)</span>, each edge contributes <span class="math inline">\(\tfrac12(1-\cos\theta_{ij})\in[0,1]\)</span>, so the SDP tries to point neighbours’ vectors in opposite directions.</p>
+<div class="callout callout-style-simple callout-note no-icon callout-titled">
+<div class="callout-header d-flex align-content-center">
+<div class="callout-icon-container">
+<i class="callout-icon no-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+<span class="screen-reader-only">Note</span>Goemans–Williamson algorithm
+</div>
+</div>
+<div class="callout-body-container callout-body">
+<ol type="1">
+<li>Solve <span class="math inline">\(\SDP(G)\)</span> and read off unit vectors <span class="math inline">\(X_1,\dots,X_n\)</span> (the columns of <span class="math inline">\(X^{1/2}\)</span>).</li>
+<li>Draw <span class="math inline">\(g\sim N(0,I_n)\)</span>.</li>
+<li>Output the cut <span class="math inline">\(x_i=\sgn\ip{X_i}{g}\)</span>.</li>
+</ol>
+</div>
+</div>
+<p>Define the Goemans–Williamson constant <span class="math display">\[
+\alpha:=\min_{0&lt;\theta\le\pi}\ \frac{2}{\pi}\cdot\frac{\theta}{1-\cos\theta}\approx0.8786,
+\]</span> which is attained at the root <span class="math inline">\(\theta^*\approx2.33\)</span> of <span class="math inline">\(1-\cos\theta=\theta\sin\theta\)</span>. Writing <span class="math inline">\(t=\cos\theta\)</span>, <span id="eq-alpha"><span class="math display">\[
+\tfrac{2}{\pi}\arccos t\ \ge\ \alpha\,(1-t)\qquad\text{for all }t\in[-1,1].
+\tag{1}\]</span></span></p>
+<div id="thm-gw" class="theorem">
+<p><span class="theorem-title"><strong>Theorem 1 (Goemans–Williamson)</strong></span> If <span class="math inline">\((X_i)\)</span> maximizes <span class="math inline">\(\SDP(G)\)</span> and <span class="math inline">\(x\)</span> is its hyperplane rounding, then <span class="math display">\[
+\E\,\CUT(G,x)\ \ge\ \alpha\,\SDP(G)\ \ge\ \alpha\,\MC(G).
+\]</span></p>
+</div>
+<div class="proof">
+<p><span class="proof-title"><em>Proof</em>. </span>Work edge by edge. By <a href="#lem-identity" class="quarto-xref">Lemma&nbsp;2</a>, edge <span class="math inline">\(\{i,j\}\)</span> is cut with probability <span class="math inline">\(\theta_{ij}/\pi\)</span>, while its contribution to <span class="math inline">\(\SDP(G)\)</span> is <span class="math inline">\(\frac12(1-\cos\theta_{ij})\)</span>. By <a href="#eq-alpha" class="quarto-xref">Equation&nbsp;1</a>, the first is at least <span class="math inline">\(\alpha\)</span> times the second. Since every <span class="math inline">\(A_{ij}\ge0\)</span>, summing over edges gives <span class="math inline">\(\E\,\CUT\ge\alpha\SDP(G)\)</span>, and <span class="math inline">\(\SDP(G)\ge\MC(G)\)</span>.</p>
+</div>
+<div id="fig-curves" class="quarto-layout-panel">
+<figure class="quarto-float quarto-float-fig figure">
+<div aria-describedby="fig-curves-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<div class="quarto-layout-row">
+<div class="quarto-layout-cell-subref quarto-layout-cell" data-ref-parent="fig-curves" style="flex-basis: 50.0%;justify-content: flex-start;">
+<div id="fig-arcsine" class="quarto-float quarto-figure quarto-figure-center anchored" alt="The line t and the curve two over pi arcsine t on the interval from minus one to one; they meet at minus one, zero and one.">
+<figure class="quarto-float quarto-subfloat-fig figure">
+<div aria-describedby="fig-arcsine-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<img src="figures/arcsine.svg" class="img-fluid figure-img" data-ref-parent="fig-curves" alt="The line t and the curve two over pi arcsine t on the interval from minus one to one; they meet at minus one, zero and one." width="300">
+</div>
+<figcaption class="quarto-float-caption-bottom quarto-subfloat-caption quarto-subfloat-fig" id="fig-arcsine-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+(a) Correlation after sign rounding.
+</figcaption>
+</figure>
+</div>
+</div>
+<div class="quarto-layout-cell-subref quarto-layout-cell" data-ref-parent="fig-curves" style="flex-basis: 50.0%;justify-content: flex-start;">
+<div id="fig-ratio" class="quarto-float quarto-figure quarto-figure-center anchored" alt="The ratio of theta over pi to one minus cos theta over two, for theta between 1 and pi, with its minimum alpha marked at theta star.">
+<figure class="quarto-float quarto-subfloat-fig figure">
+<div aria-describedby="fig-ratio-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<img src="figures/ratio.svg" class="img-fluid figure-img" data-ref-parent="fig-curves" alt="The ratio of theta over pi to one minus cos theta over two, for theta between 1 and pi, with its minimum alpha marked at theta star." width="330">
+</div>
+<figcaption class="quarto-float-caption-bottom quarto-subfloat-caption quarto-subfloat-fig" id="fig-ratio-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+(b) Cut probability ÷ SDP weight.
+</figcaption>
+</figure>
+</div>
+</div>
+</div>
+<div class="quarto-layout-row">
+<div class="quarto-layout-cell" style="flex-basis: 50.0%;justify-content: flex-start;">
+<ol type="a">
+<li>Rounding turns a correlation <span class="math inline">\(t\)</span> into <span class="math inline">\(\tfrac2\pi\arcsin t\)</span>. (b) For an edge whose vectors are at angle <span class="math inline">\(\theta\)</span>, its cut probability divided by its SDP weight; the minimum is <span class="math inline">\(\alpha\)</span>.</li>
+</ol>
+</div>
+</div>
+</div>
+<figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig quarto-uncaptioned" id="fig-curves-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Figure&nbsp;4
+</figcaption>
+</figure>
+</div>
+<p><strong>Example: the 5-cycle</strong> (<a href="#fig-pipeline" class="quarto-xref">Figure&nbsp;1</a>). The optimal vectors lie in a plane, with <span class="math inline">\(X_k\)</span> at angle <span class="math inline">\(4\pi k/5\)</span>, so adjacent vectors are <span class="math inline">\(144^\circ\)</span> apart. Thus <span class="math inline">\(\SDP(C_5)=\tfrac52(1-\cos\tfrac{4\pi}{5})=\tfrac{25+5\sqrt5}{8}\approx4.52\)</span>, but <span class="math inline">\(\MC(C_5)=4\)</span>, since an odd cycle cannot be cut completely. Each edge is cut with probability <span class="math inline">\(0.8\)</span>, so <span class="math inline">\(\E\,\CUT=4\)</span>. No cut can exceed <span class="math inline">\(4\)</span>, so <em>every</em> hyperplane gives a maximum cut here. The ratio <span class="math inline">\(4/4.52\approx0.884\)</span> shows that the relaxation itself can overshoot. Feige and Schechtman found graphs where this gap approaches <span class="math inline">\(\alpha\)</span>, so comparing against <span class="math inline">\(\SDP(G)\)</span> cannot give a better constant.</p>
+<p><strong>Where the loss is.</strong> Each <span class="math inline">\(X_i\)</span> really is a unit vector, so all of the loss comes from rounding, as measured by <a href="#eq-alpha" class="quarto-xref">Equation&nbsp;1</a>. The worst edge has <span class="math inline">\(\theta^*\approx2.33\)</span> rad (<span class="math inline">\(\approx134^\circ\)</span>): the SDP credits it <span class="math inline">\(0.845\)</span>, but rounding cuts it only with probability <span class="math inline">\(0.742\)</span>.</p>
+<p><strong>From expectation to high probability.</strong> Let <span class="math inline">\(Y=|E|-\CUT\ge0\)</span>, so <span class="math inline">\(\E Y\le|E|-\alpha\SDP\)</span>. <a href="#prp-random" class="quarto-xref">Proposition&nbsp;1</a> gives <span class="math inline">\(|E|\le2\SDP\)</span>, and Markov’s inequality applied to <span class="math inline">\(Y\)</span> gives <span class="math display">\[
+\Pr\bigl[\CUT&lt;(\alpha-\varepsilon)\SDP\bigr]\ \le\ \frac{|E|-\alpha\SDP}{|E|-(\alpha-\varepsilon)\SDP}\ \le\ 1-\frac{\varepsilon\SDP}{|E|}\ \le\ 1-\frac{\varepsilon}{2}.
+\]</span> Repeating <span class="math inline">\(O(\varepsilon^{-1}\log(1/\eta))\)</span> times and keeping the best cut gives an <span class="math inline">\((\alpha-\varepsilon)\)</span>-approximation with probability at least <span class="math inline">\(1-\eta\)</span>.</p>
+<p><strong>Optimality.</strong> Håstad showed that approximating max-cut better than <span class="math inline">\(16/17\approx0.941\)</span> is NP-hard. Khot, Kindler, Mossel and O’Donnell showed that beating <span class="math inline">\(\alpha\)</span> is NP-hard if the Unique Games Conjecture holds. So Goemans–Williamson is very likely the best possible polynomial-time algorithm.</p>
+</section>
+<section id="beyond-max-cut" class="level2" data-number="5">
+<h2 data-number="5" class="anchored" data-anchor-id="beyond-max-cut"><span class="header-section-number">5</span> Beyond max-cut</h2>
+<p>For a general symmetric <span class="math inline">\(A\)</span>, rounding gives <span class="math display">\[
+\E\ip{Ax}{x}=\frac{2}{\pi}\sum_{i,j}A_{ij}\arcsin\ip{X_i}{X_j}.
+\]</span> When <span class="math inline">\(A\)</span> has entries of both signs, there is no termwise comparison with <span class="math inline">\(\ip{X_i}{X_j}\)</span>: the arcsine pulls every term toward <span class="math inline">\(0\)</span>, both the helpful ones and the harmful ones.</p>
+<p><strong>The <span class="math inline">\(2/\pi\)</span> bound.</strong> If the arcsine were the identity, we would get <span class="math inline">\(\INT(A)\ge\frac2\pi\SDP(A)\)</span>. This is true when <span class="math inline">\(A\succeq0\)</span> (Nesterov). The series <span class="math inline">\(\arcsin t=t+\tfrac{t^3}{6}+\tfrac{3t^5}{40}+\cdots\)</span> has nonnegative coefficients, so by the Schur product theorem the entrywise <span class="math inline">\(\arcsin[X]-X\)</span> is PSD whenever <span class="math inline">\(X\)</span> is. Hence <span class="math inline">\(\ip{A}{\arcsin[X]}\ge\ip{A}{X}\)</span>, and <span class="math inline">\(\INT(A)\ge\E\ip{Ax}{x}\ge\frac2\pi\SDP(A)\)</span>.</p>
+<p>For bilinear forms with arbitrary signs, the arcsine can be straightened instead: see <a href="./grothendieck.html">Grothendieck’s inequality</a>.</p>
+</section>
+<section id="takeaways" class="level2 unnumbered">
+<h2 class="unnumbered anchored" data-anchor-id="takeaways">Takeaways</h2>
+<ul>
+<li><strong>Relax:</strong> replacing signs by unit vectors drops only the rank-one constraint, and the problem becomes convex.</li>
+<li><strong>Round:</strong> cut with a random hyperplane. By rotation invariance, each pair’s outcome depends only on its angle (<a href="#lem-identity" class="quarto-xref">Lemma&nbsp;2</a>).</li>
+<li><strong>Analyse:</strong> compare the relaxation with the rounding one term at a time. For max-cut the worst ratio is <span class="math inline">\(\alpha\approx0.8786\)</span>.</li>
+</ul>
+</section>
+<section id="references" class="level2 unnumbered">
+<h2 class="unnumbered anchored" data-anchor-id="references">References</h2>
+<ul>
+<li>M. X. Goemans and D. P. Williamson, <em>J. ACM</em> 42(6), 1995.</li>
+<li>J. Håstad, <em>J. ACM</em> 48(4), 2001.</li>
+<li>S. Khot, G. Kindler, E. Mossel and R. O’Donnell, <em>SIAM J. Comput.</em> 37(1), 2007.</li>
+<li>U. Feige and G. Schechtman, <em>Random Structures &amp; Algorithms</em> 20(3), 2002.</li>
+<li>Yu. Nesterov, <em>Optimization Methods and Software</em> 9, 1998.</li>
+</ul>
+
+
+</section>
+
+</main> <!-- /main -->
+<script id="quarto-html-after-body" type="application/javascript">
+  window.document.addEventListener("DOMContentLoaded", function (event) {
+    const icon = "";
+    const anchorJS = new window.AnchorJS();
+    anchorJS.options = {
+      placement: 'right',
+      icon: icon
+    };
+    anchorJS.add('.anchored');
+    const isCodeAnnotation = (el) => {
+      for (const clz of el.classList) {
+        if (clz.startsWith('code-annotation-')) {                     
+          return true;
+        }
+      }
+      return false;
+    }
+    const onCopySuccess = function(e) {
+      // button target
+      const button = e.trigger;
+      // don't keep focus
+      button.blur();
+      // flash "checked"
+      button.classList.add('code-copy-button-checked');
+      var currentTitle = button.getAttribute("title");
+      button.setAttribute("title", "Copied!");
+      let tooltip;
+      if (window.bootstrap) {
+        button.setAttribute("data-bs-toggle", "tooltip");
+        button.setAttribute("data-bs-placement", "left");
+        button.setAttribute("data-bs-title", "Copied!");
+        tooltip = new bootstrap.Tooltip(button, 
+          { trigger: "manual", 
+            customClass: "code-copy-button-tooltip",
+            offset: [0, -8]});
+        tooltip.show();    
+      }
+      setTimeout(function() {
+        if (tooltip) {
+          tooltip.hide();
+          button.removeAttribute("data-bs-title");
+          button.removeAttribute("data-bs-toggle");
+          button.removeAttribute("data-bs-placement");
+        }
+        button.setAttribute("title", currentTitle);
+        button.classList.remove('code-copy-button-checked');
+      }, 1000);
+      // clear code selection
+      e.clearSelection();
+    }
+    const getTextToCopy = function(trigger) {
+      const outerScaffold = trigger.parentElement.cloneNode(true);
+      const codeEl = outerScaffold.querySelector('code');
+      for (const childEl of codeEl.children) {
+        if (isCodeAnnotation(childEl)) {
+          childEl.remove();
+        }
+      }
+      return codeEl.innerText;
+    }
+    const clipboard = new window.ClipboardJS('.code-copy-button:not([data-in-quarto-modal])', {
+      text: getTextToCopy
+    });
+    clipboard.on('success', onCopySuccess);
+    if (window.document.getElementById('quarto-embedded-source-code-modal')) {
+      const clipboardModal = new window.ClipboardJS('.code-copy-button[data-in-quarto-modal]', {
+        text: getTextToCopy,
+        container: window.document.getElementById('quarto-embedded-source-code-modal')
+      });
+      clipboardModal.on('success', onCopySuccess);
+    }
+      var localhostRegex = new RegExp(/^(?:http|https):\/\/localhost\:?[0-9]*\//);
+      var mailtoRegex = new RegExp(/^mailto:/);
+        var filterRegex = new RegExp('/' + window.location.host + '/');
+      var isInternal = (href) => {
+          return filterRegex.test(href) || localhostRegex.test(href) || mailtoRegex.test(href);
+      }
+      // Inspect non-navigation links and adorn them if external
+      window.quartoDecorateExternalLinks = function (root) {
+     var links = (root || window.document).querySelectorAll('a[href]:not(.nav-link):not(.navbar-brand):not(.toc-action):not(.sidebar-link):not(.sidebar-item-toggle):not(.pagination-link):not(.no-external):not([aria-hidden]):not(.dropdown-item):not(.quarto-navigation-tool):not(.about-link)');
+      for (var i=0; i<links.length; i++) {
+        const link = links[i];
+        if (!isInternal(link.href)) {
+          // undo the damage that might have been done by quarto-nav.js in the case of
+          // links that we want to consider external
+          if (link.dataset.originalHref !== undefined) {
+            link.href = link.dataset.originalHref;
+          }
+          if (!link.classList.contains('no-external-icon')) {
+          }
+        }
+      }
+      };
+      window.quartoDecorateExternalLinks(window.document);
+    // Esc closes the popup (WCAG 1.4.13) and focus leaving both trigger and
+    // popup closes it (WCAG 2.4.11); tippy handles neither for interactive popups.
+    const hideOnEscAndFocusOut = {
+      name: 'hideOnEscAndFocusOut',
+      defaultValue: true,
+      fn(instance) {
+        const dismiss = () => {
+          // A show scheduled by the trigger delay would otherwise reopen it
+          instance.clearDelayTimeouts();
+          instance.hide();
+        };
+        const onKeyDown = (event) => {
+          if (event.key !== 'Escape') {
+            return;
+          }
+          // Keep Esc from also reaching page handlers (e.g. reveal.js overview),
+          // except an open reveal.js slide menu, which Esc should close too.
+          // The menu handles keys only when its keyboard option is on.
+          const menuHandlesEsc = window.Reveal?.getPlugin?.('menu')?.isOpen() &&
+            window.Reveal.getConfig().menu?.keyboard !== false;
+          if (!menuHandlesEsc) {
+            event.stopPropagation();
+          }
+          if (instance.popper.contains(window.document.activeElement)) {
+            // Disabled while refocusing so the focus trigger does not reopen it
+            instance.disable();
+            instance.reference.focus();
+            instance.enable();
+          }
+          dismiss();
+        };
+        const onFocusOut = (event) => {
+          const target = event.relatedTarget;
+          if (target && !instance.reference.contains(target) &&
+              !instance.popper.contains(target)) {
+            dismiss();
+          }
+        };
+        // On the trigger too: a click trigger (code-annotations: select) has no
+        // blur handling. Attached for the instance's lifetime so leaving the
+        // trigger also cancels a show still pending on the trigger delay.
+        instance.reference.addEventListener('focusout', onFocusOut);
+        return {
+          onShow() {
+            window.document.addEventListener('keydown', onKeyDown, true);
+            instance.popper.addEventListener('focusout', onFocusOut);
+          },
+          onHide() {
+            window.document.removeEventListener('keydown', onKeyDown, true);
+            instance.popper.removeEventListener('focusout', onFocusOut);
+          },
+          onDestroy() {
+            instance.reference.removeEventListener('focusout', onFocusOut);
+          },
+        };
+      },
+    };
+    function tippyHover(el, contentFn, onTriggerFn, onUntriggerFn) {
+      const config = {
+        allowHTML: true,
+        maxWidth: 500,
+        delay: 100,
+        arrow: false,
+        appendTo: function(el) {
+            return el.parentElement;
+        },
+        interactive: true,
+        interactiveBorder: 10,
+        theme: 'quarto',
+        placement: 'bottom-start',
+        plugins: [hideOnEscAndFocusOut],
+      };
+      if (contentFn) {
+        config.content = contentFn;
+      }
+      if (onTriggerFn) {
+        config.onTrigger = onTriggerFn;
+      }
+      if (onUntriggerFn) {
+        config.onUntrigger = onUntriggerFn;
+      }
+      window.tippy(el, config); 
+    }
+    const noterefs = window.document.querySelectorAll('a[role="doc-noteref"]');
+    for (var i=0; i<noterefs.length; i++) {
+      const ref = noterefs[i];
+      tippyHover(ref, function() {
+        // use id or data attribute instead here
+        let href = ref.getAttribute('data-footnote-href') || ref.getAttribute('href');
+        try { href = new URL(href).hash; } catch {}
+        const id = href.replace(/^#\/?/, "");
+        const note = window.document.getElementById(id);
+        if (note) {
+          return note.innerHTML;
+        } else {
+          return "";
+        }
+      });
+    }
+    const xrefs = window.document.querySelectorAll('a.quarto-xref');
+    const processXRef = (id, note) => {
+      // Strip column container classes
+      const stripColumnClz = (el) => {
+        el.classList.remove("page-full", "page-columns");
+        if (el.children) {
+          for (const child of el.children) {
+            stripColumnClz(child);
+          }
+        }
+      }
+      stripColumnClz(note)
+      if (id === null || id.startsWith('sec-')) {
+        // Special case sections, only their first couple elements
+        const container = document.createElement("div");
+        if (note.children && note.children.length > 2) {
+          container.appendChild(note.children[0].cloneNode(true));
+          for (let i = 1; i < note.children.length; i++) {
+            const child = note.children[i];
+            if (child.tagName === "P" && child.innerText === "") {
+              continue;
+            } else {
+              container.appendChild(child.cloneNode(true));
+              break;
+            }
+          }
+          if (window.Quarto?.typesetMath) {
+            window.Quarto.typesetMath(container);
+          }
+          return container.innerHTML
+        } else {
+          if (window.Quarto?.typesetMath) {
+            window.Quarto.typesetMath(note);
+          }
+          return note.innerHTML;
+        }
+      } else {
+        // Remove any anchor links if they are present
+        const anchorLink = note.querySelector('a.anchorjs-link');
+        if (anchorLink) {
+          anchorLink.remove();
+        }
+        if (window.Quarto?.typesetMath) {
+          window.Quarto.typesetMath(note);
+        }
+        if (note.classList.contains("callout")) {
+          return note.outerHTML;
+        } else {
+          return note.innerHTML;
+        }
+      }
+    }
+    for (var i=0; i<xrefs.length; i++) {
+      const xref = xrefs[i];
+      tippyHover(xref, undefined, function(instance) {
+        instance.disable();
+        let url = xref.getAttribute('href');
+        let hash = undefined; 
+        if (url.startsWith('#')) {
+          hash = url;
+        } else {
+          try { hash = new URL(url).hash; } catch {}
+        }
+        if (hash) {
+          const id = hash.replace(/^#\/?/, "");
+          const note = window.document.getElementById(id);
+          if (note !== null) {
+            try {
+              const html = processXRef(id, note.cloneNode(true));
+              instance.setContent(html);
+            } finally {
+              instance.enable();
+              instance.show();
+            }
+          } else {
+            // See if we can fetch this
+            fetch(url.split('#')[0])
+            .then(res => res.text())
+            .then(html => {
+              const parser = new DOMParser();
+              const htmlDoc = parser.parseFromString(html, "text/html");
+              const note = htmlDoc.getElementById(id);
+              if (note !== null) {
+                const html = processXRef(id, note);
+                instance.setContent(html);
+              } 
+            }).finally(() => {
+              instance.enable();
+              instance.show();
+            });
+          }
+        } else {
+          // See if we can fetch a full url (with no hash to target)
+          // This is a special case and we should probably do some content thinning / targeting
+          fetch(url)
+          .then(res => res.text())
+          .then(html => {
+            const parser = new DOMParser();
+            const htmlDoc = parser.parseFromString(html, "text/html");
+            const note = htmlDoc.querySelector('main.content');
+            if (note !== null) {
+              // This should only happen for chapter cross references
+              // (since there is no id in the URL)
+              // remove the first header
+              if (note.children.length > 0 && note.children[0].tagName === "HEADER") {
+                note.children[0].remove();
+              }
+              const html = processXRef(null, note);
+              instance.setContent(html);
+            } 
+          }).finally(() => {
+            instance.enable();
+            instance.show();
+          });
+        }
+      }, function(instance) {
+      });
+    }
+        let selectedAnnoteEl;
+        const selectorForAnnotation = ( cell, annotation) => {
+          let cellAttr = 'data-code-cell="' + cell + '"';
+          let lineAttr = 'data-code-annotation="' +  annotation + '"';
+          const selector = 'span[' + cellAttr + '][' + lineAttr + ']';
+          return selector;
+        }
+        const selectCodeLines = (annoteEl) => {
+          const doc = window.document;
+          const targetCell = annoteEl.getAttribute("data-target-cell");
+          const targetAnnotation = annoteEl.getAttribute("data-target-annotation");
+          const annoteSpan = window.document.querySelector(selectorForAnnotation(targetCell, targetAnnotation));
+          const lines = annoteSpan.getAttribute("data-code-lines").split(",");
+          const lineIds = lines.map((line) => {
+            return targetCell + "-" + line;
+          })
+          // Each band is positioned against its own containing block, which is
+          // not the offsetParent of the lines, so place it from client rects.
+          const placeBand = (band, firstEl, lastEl, codeBlock) => {
+            const container = band.offsetParent;
+            if (container === null) {
+              return;
+            }
+            const containerRect = container.getBoundingClientRect();
+            // Reveal.js scales slides with a transform, so convert client
+            // pixels back to the CSS pixels of the container.
+            const scale = containerRect.height / container.offsetHeight || 1;
+            const firstRect = firstEl.getBoundingClientRect();
+            const lastRect = lastEl.getBoundingClientRect();
+            const top = (firstRect.top - containerRect.top) / scale - container.clientTop + container.scrollTop;
+            const height = (lastRect.bottom - firstRect.top) / scale;
+            band.style.top = top - 2 + "px";
+            band.style.height = height + 4 + "px";
+            if (codeBlock) {
+              // Without the copy button wrapper, the containing block is wider
+              // than the code block, so span the code block explicitly.
+              const blockRect = codeBlock.getBoundingClientRect();
+              band.style.left = (blockRect.left - containerRect.left) / scale - container.clientLeft + container.scrollLeft + "px";
+              band.style.width = blockRect.width / scale + "px";
+            }
+          };
+          if (lineIds.length > 0) {
+            const el = window.document.getElementById(lineIds[0]);
+            const lastEl = window.document.getElementById(lineIds[lineIds.length - 1]);
+            const parent = el.parentElement.parentElement;
+            // cook up a div (if necessary) and position it
+            let div = window.document.getElementById("code-annotation-line-highlight");
+            if (div === null) {
+              div = window.document.createElement("div");
+              div.setAttribute("id", "code-annotation-line-highlight");
+              div.style.position = 'absolute';
+              parent.appendChild(div);
+            }
+            placeBand(div, el, lastEl, parent.closest("div.sourceCode") || parent);
+            let gutterDiv = window.document.getElementById("code-annotation-line-highlight-gutter");
+            if (gutterDiv === null) {
+              gutterDiv = window.document.createElement("div");
+              gutterDiv.setAttribute("id", "code-annotation-line-highlight-gutter");
+              gutterDiv.style.position = 'absolute';
+              const codeCell = window.document.getElementById(targetCell);
+              const gutter = codeCell.querySelector('.code-annotation-gutter');
+              gutter.appendChild(gutterDiv);
+            }
+            placeBand(gutterDiv, el, lastEl);
+            selectedAnnoteEl = annoteEl;
+          }
+        };
+        const unselectCodeLines = () => {
+          const elementsIds = ["code-annotation-line-highlight", "code-annotation-line-highlight-gutter"];
+          elementsIds.forEach((elId) => {
+            const div = window.document.getElementById(elId);
+            if (div) {
+              div.remove();
+            }
+          });
+          selectedAnnoteEl = undefined;
+        };
+          // Handle positioning of the toggle
+      window.addEventListener(
+        "resize",
+        throttle(() => {
+          elRect = undefined;
+          if (selectedAnnoteEl) {
+            selectCodeLines(selectedAnnoteEl);
+          }
+        }, 10)
+      );
+      function throttle(fn, ms) {
+      let throttle = false;
+      let timer;
+        return (...args) => {
+          if(!throttle) { // first call gets through
+              fn.apply(this, args);
+              throttle = true;
+          } else { // all the others get throttled
+              if(timer) clearTimeout(timer); // cancel #2
+              timer = setTimeout(() => {
+                fn.apply(this, args);
+                timer = throttle = false;
+              }, ms);
+          }
+        };
+      }
+        // Attach click handler to the DT
+        const annoteDls = window.document.querySelectorAll('dt[data-target-cell]');
+        for (const annoteDlNode of annoteDls) {
+          annoteDlNode.addEventListener('click', (event) => {
+            const clickedEl = event.target;
+            if (clickedEl !== selectedAnnoteEl) {
+              unselectCodeLines();
+              const activeEl = window.document.querySelector('dt[data-target-cell].code-annotation-active');
+              if (activeEl) {
+                activeEl.classList.remove('code-annotation-active');
+              }
+              selectCodeLines(clickedEl);
+              clickedEl.classList.add('code-annotation-active');
+            } else {
+              // Unselect the line
+              unselectCodeLines();
+              clickedEl.classList.remove('code-annotation-active');
+            }
+          });
+        }
+    const findCites = (el) => {
+      const parentEl = el.parentElement;
+      if (parentEl) {
+        const cites = parentEl.dataset.cites;
+        if (cites) {
+          return {
+            el,
+            cites: cites.split(' ')
+          };
+        } else {
+          return findCites(el.parentElement)
+        }
+      } else {
+        return undefined;
+      }
+    };
+    var bibliorefs = window.document.querySelectorAll('a[role="doc-biblioref"]');
+    for (var i=0; i<bibliorefs.length; i++) {
+      const ref = bibliorefs[i];
+      const citeInfo = findCites(ref);
+      if (citeInfo) {
+        tippyHover(citeInfo.el, function() {
+          var popup = window.document.createElement('div');
+          citeInfo.cites.forEach(function(cite) {
+            var citeDiv = window.document.createElement('div');
+            citeDiv.classList.add('hanging-indent');
+            citeDiv.classList.add('csl-entry');
+            var biblioDiv = window.document.getElementById('ref-' + cite);
+            if (biblioDiv) {
+              citeDiv.innerHTML = biblioDiv.innerHTML;
+            }
+            popup.appendChild(citeDiv);
+          });
+          return popup.innerHTML;
+        });
+      }
+    }
+  });
+  </script>
+  <script type="application/javascript">
+  window.quartoScrollableRegionsLabels = {"code":"Scrollable code","output":"Scrollable output"};
+  </script>
+</div> <!-- /content -->
+
+
+
+
+<script src="site_libs/quarto-html/zenscroll-min.js"></script>
+</body></html>

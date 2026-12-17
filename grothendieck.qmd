@@ -1,0 +1,133 @@
+---
+title: "Grothendieck's inequality"
+number-sections: true
+---
+
+::: {.hidden}
+$$
+\newcommand{\R}{\mathbb{R}}
+\newcommand{\E}{\mathbb{E}}
+\newcommand{\ip}[2]{\langle #1,#2\rangle}
+\newcommand{\sgn}{\operatorname{sgn}}
+\newcommand{\INT}{\operatorname{INT}}
+\newcommand{\SDP}{\operatorname{SDP}}
+\newcommand{\INTb}{\operatorname{INT_{bil}}}
+\newcommand{\SDPb}{\operatorname{SDP_{bil}}}
+$$
+:::
+
+Hyperplane rounding beats the relaxation edge by edge only when every coefficient has the same sign, as in [max-cut](max-cut.qmd).
+For bilinear forms with arbitrary signs, Grothendieck's inequality still bounds the relaxation by a universal constant times the optimum.
+Krivine's rounding both proves this and turns it into an algorithm.
+
+## The bilinear relaxation
+
+For $A\in\R^{m\times n}$, the bilinear problem and its relaxation are
+$$
+\INTb(A):=\max_{x\in\{\pm1\}^m,\ y\in\{\pm1\}^n}\ \sum_{i,j}A_{ij}x_iy_j,
+\qquad
+\SDPb(A):=\max_{u_i,\,v_j\in S^{m+n-1}}\ \sum_{i,j}A_{ij}\ip{u_i}{v_j}.
+$$
+$\INTb(A)$ is the $\infty\to1$ norm of $A$. It lies within a factor $4$ of the cut norm $\max_{S,T}\bigl|\sum_{i\in S,\,j\in T}A_{ij}\bigr|$, and computing it is NP-hard.
+$\SDPb(A)$ is a semidefinite program: the Gram matrix $X$ of $(u_1,\dots,u_m,v_1,\dots,v_n)$ is PSD with unit diagonal, and the objective is $\ip{B}{X}$ with
+$B=\tfrac12\begin{pmatrix}0&A\\A^{\mathsf T}&0\end{pmatrix}$.
+Dimension $m+n$ is enough, since that many vectors span at most $m+n$ dimensions.
+Taking $u_i=x_ie_1$ and $v_j=y_je_1$ shows $\INTb(A)\le\SDPb(A)$.
+
+::: {#thm-grothendieck}
+## Grothendieck's inequality
+There is a universal constant $K$ such that, for all $m,n$ and every $A\in\R^{m\times n}$,
+$$
+\INTb(A)\ \le\ \SDPb(A)\ \le\ K\,\INTb(A).
+$$
+The smallest such $K$ is Grothendieck's constant $K_G$. Its exact value is unknown; it lies between $1.676$ and $\pi/(2\ln(1+\sqrt2))\approx1.782$.
+:::
+
+For one fixed $A$ the ratio $\SDPb/\INTb$ is just some finite number. The content of the theorem is that it stays below $1.782$ for every matrix of every size.
+
+**As an algorithm.** Solving the SDP estimates $\INTb(A)$, and hence the cut norm, within a factor $K_G<1.79$ in polynomial time. The rounding below also produces sign vectors that reach at least $0.561$ of the optimum in expectation (Alon and Naor).
+
+**Symmetric matrices.** For symmetric $A$ with zero diagonal, taking $u=v$ in the bilinear problem and polarizing gives $\SDP(A)\le2K_G\max_{x\in\{\pm1\}^n}|\ip{Ax}{x}|$.
+Without the absolute value no constant works: Alon, Makarychev, Makarychev and Naor showed that $\SDP(A)/\INT(A)$ can grow like $\log n$.
+Max-cut escapes this because all its coefficients have the same sign.
+
+## Why plain hyperplane rounding is not enough
+
+Rounding the SDP vectors directly gives, by Grothendieck's identity,
+$$
+\E\sum_{i,j}A_{ij}x_iy_j=\frac{2}{\pi}\sum_{i,j}A_{ij}\arcsin\ip{u_i}{v_j}.
+$$
+The arcsine shrinks some correlations more than others, so positive and negative terms are distorted by different factors and the sum cannot be compared with $\SDPb(A)$ term by term.
+Krivine's idea is to change the vectors *before* rounding, so that after rounding the arcsine becomes exactly linear.
+
+## Krivine's rounding
+
+::: {.callout-note appearance="simple" icon="false"}
+## Krivine's rounding
+1. Solve $\SDPb(A)$ for unit vectors $u_i,v_j$.
+2. Replace them by unit vectors $u_i'=\Phi(u_i)$ and $v_j'=\Psi(v_j)$ with $\ip{u_i'}{v_j'}=\sin\bigl(c\ip{u_i}{v_j}\bigr)$, where $c=\ln(1+\sqrt2)$.
+3. Draw a Gaussian vector $g$ and output $x_i=\sgn\ip{g}{u_i'}$ and $y_j=\sgn\ip{g}{v_j'}$.
+:::
+
+Since $|c\ip{u}{v}|\le c<\pi/2$, Grothendieck's identity gives
+$\E\,x_iy_j=\tfrac{2}{\pi}\arcsin\bigl(\sin(c\ip{u_i}{v_j})\bigr)=\beta\ip{u_i}{v_j}$ with $\beta=\tfrac{2c}{\pi}\approx0.561$ (@fig-krivine). Summing,
+$$
+\E\sum_{i,j}A_{ij}x_iy_j=\beta\,\SDPb(A).
+$$
+Every draw is a sign pattern, so the left side is at most $\INTb(A)$. Hence $\SDPb(A)\le\beta^{-1}\INTb(A)$, which is the theorem with $K=\frac{\pi}{2\ln(1+\sqrt2)}\approx1.782$.
+
+![Krivine's trick. Rounding alone turns a correlation $t$ into $\tfrac2\pi\arcsin t$. Warping it to $\sin(ct)$ first makes the result exactly linear, $\tfrac2\pi\arcsin(\sin ct)=\beta t$.](figures/krivine.svg){#fig-krivine width="320px" fig-alt="Three curves on the interval from minus one to one: two over pi arcsine t, sin of c t dashed, and the straight line beta t."}
+
+Two points remain: why such maps $\Phi,\Psi$ exist, and why $c=\ln(1+\sqrt2)$.
+
+### Two feature maps {.unnumbered}
+
+Tensor powers turn inner products into powers, $\ip{u^{\otimes k}}{v^{\otimes k}}=\ip{u}{v}^k$, so stacking them reproduces any power series.
+
+::: {#lem-features}
+## Feature maps for a power series
+Let $f(t)=\sum_{k\ge1}a_kt^k$ with $\sum_k|a_k|=1$. For unit $u,v\in\R^d$, define in $\widehat H=\bigoplus_{k\ge1}(\R^d)^{\otimes k}$
+$$
+\Phi(u)=\bigl(\sgn(a_k)\sqrt{|a_k|}\,u^{\otimes k}\bigr)_{k\ge1},\qquad
+\Psi(v)=\bigl(\sqrt{|a_k|}\,v^{\otimes k}\bigr)_{k\ge1}.
+$$
+Then $\ip{\Phi(u)}{\Psi(v)}=f(\ip{u}{v})$ and $\|\Phi(u)\|=\|\Psi(v)\|=1$.
+:::
+
+::: {.proof}
+Term by term, $\ip{\Phi(u)}{\Psi(v)}=\sum_k\sgn(a_k)|a_k|\ip{u}{v}^k=f(\ip{u}{v})$ and $\|\Phi(u)\|^2=\sum_k|a_k|\|u\|^{2k}=1$. The series converge absolutely because $|\ip{u}{v}|\le1$.
+:::
+
+The signs of the coefficients sit in $\Phi$ only. A single map with $\Phi=\Psi$ could only produce series with nonnegative coefficients, and $\sin(ct)$ alternates in sign, so two different maps are needed.
+
+**Choosing $c$.** For $f(t)=\sin(ct)=ct-\frac{(ct)^3}{3!}+\frac{(ct)^5}{5!}-\cdots$, the absolute values of the coefficients sum to $\sinh c$. Unit vectors need $\sinh c=1$, so $c=\operatorname{arsinh}1=\ln(1+\sqrt2)\approx0.881$ and $\beta=2c/\pi\approx0.561$.
+A larger $c$ would improve the constant, but the new vectors would have squared length $\sinh c>1$. Normalizing them would divide every correlation by $\sinh c$ and break the linearity.
+
+**In practice.** The vectors $\Phi(u_i),\Psi(v_j)$ live in an infinite-dimensional space, but rounding only needs their Gram matrix, which is explicit:
+$$
+\begin{aligned}
+\ip{\Phi(u_i)}{\Psi(v_j)}&=\sin\bigl(c\ip{u_i}{v_j}\bigr),\\
+\ip{\Phi(u_i)}{\Phi(u_k)}&=\sinh\bigl(c\ip{u_i}{u_k}\bigr),\\
+\ip{\Psi(v_j)}{\Psi(v_l)}&=\sinh\bigl(c\ip{v_j}{v_l}\bigr).
+\end{aligned}
+$$
+So step 2 amounts to forming this $(m+n)\times(m+n)$ matrix, factoring it as $WW^{\mathsf T}$, and rounding the rows of $W$ with a Gaussian vector.
+
+## Animation {.unnumbered #animation}
+
+The bilinear relaxation in seven steps: sign patterns, the lift to unit vectors, the SDP, hyperplane rounding, Grothendieck's identity, Krivine's trick and the bound $\INTb\le\SDPb\le K_G\,\INTb$.
+Below the stage you can edit the matrix and every step recomputes.
+
+::: {.column-page}
+<iframe class="anim-frame" src="animations/grothendieck-sdp.html" title="Animated tutorial: Grothendieck SDP relaxation" loading="lazy"></iframe>
+:::
+
+[Open the animation on its own page](animations/grothendieck-sdp.html)
+
+## References {.unnumbered}
+
+- A. Grothendieck, *Bol. Soc. Mat. São Paulo* 8, 1953.
+- J.-L. Krivine, *Adv. Math.* 31, 1979.
+- N. Alon and A. Naor, *SIAM J. Comput.* 35(4), 2006.
+- N. Alon, K. Makarychev, Y. Makarychev and A. Naor, *Invent. Math.* 163(3), 2006.
+- M. Braverman, K. Makarychev, Y. Makarychev and A. Naor, *Forum Math. Pi* 1, 2013.

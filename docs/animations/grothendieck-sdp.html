@@ -1,0 +1,789 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Grothendieck SDP relaxation</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@300;400;500;600;700&display=swap">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.css">
+<style>
+:root{color-scheme:dark;--sea:#0a2540;--sea2:#0e2f52;--deep:#071b31;--sky:#8fd3ff;--pink:#ff5c8a;--ink:#fff;--dim:#b8cbe0}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:72px}
+body{margin:0;background:var(--sea);color:var(--ink);font:16.5px/1.55 "Hanken Grotesk",system-ui,-apple-system,"Segoe UI",sans-serif;overflow-x:clip}
+.band{padding-block:clamp(28px,4vw,64px);padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:1240px;margin:0 auto}
+h1,h2,h3{font-weight:300;line-height:1.05;margin:0}
+button{font:inherit;color:inherit;cursor:pointer}
+:focus-visible{outline:3px solid var(--pink);outline-offset:2px}
+a{color:inherit;text-underline-offset:3px}
+pre,.scroll{overflow-x:auto}code{overflow-wrap:anywhere}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.hd{padding-bottom:6px}
+.hd h1{font-size:clamp(34px,5.4vw,52px);letter-spacing:-.01em}
+.hd p{max-width:66ch;color:var(--dim);margin:14px 0 0;font-size:17px}
+.hd p.back{font-size:15px;margin-top:10px}
+</style>
+<header class="band hd"><div class="wrap">
+  <h1>Grothendieck SDP relaxation</h1>
+  <p>How a hard ±1 problem relaxes to a semidefinite program, how a random hyperplane rounds it back to signs, and why the gap between the two never exceeds one universal constant, K<sub>G</sub> ≈ 1.7.</p>
+  <p class="back"><a href="../grothendieck.html" target="_top">← Grothendieck's inequality</a></p>
+</div></header>
+
+<style>
+.st{padding-top:22px}
+.sg{display:grid;grid-template-columns:minmax(0,1.7fr) minmax(0,1fr);gap:clamp(20px,3vw,40px);align-items:start}
+@media(max-width:860px){.sg{grid-template-columns:minmax(0,1fr)}}
+#cv{display:block;width:100%;height:420px;touch-action:pan-y;cursor:grab;background:var(--deep);border-radius:14px}
+.ctl{display:flex;align-items:center;gap:10px;margin-top:14px}
+.ctl button{width:44px;height:44px;flex:none;border:0;border-radius:50%;background:rgba(143,211,255,.13);display:grid;place-items:center}
+.ctl button:hover{background:rgba(143,211,255,.24)}
+.ctl #play{background:var(--sky);color:var(--sea)}
+.ctl svg{width:20px;height:20px;fill:currentColor}
+#scrub{flex:1;accent-color:var(--pink);height:44px}
+.chips{display:flex;gap:8px;margin-top:10px;padding-bottom:4px}
+.chips button{flex:none;min-height:44px;padding:0 16px;border-radius:22px;border:1px solid rgba(143,211,255,.32);background:transparent;font-size:15px}
+.chips button[aria-current=step]{background:var(--sky);color:var(--sea);border-color:var(--sky);font-weight:600}
+.nar .step{color:var(--sky);margin:4px 0 8px;font-size:15px}
+.nar h2{font-size:clamp(26px,2.8vw,34px);margin-bottom:12px}
+.nar p{margin:0 0 12px}
+.fx{margin:16px 0;padding:14px 16px;background:rgba(143,211,255,.09);border-radius:10px;overflow-x:auto;overflow-y:hidden}
+.fx .katex-display{margin:0}.fx .katex{font-size:1.06em}
+.live{font-size:16px;border-left:3px solid var(--pink);padding-left:12px}
+.live b{color:var(--pink);font-weight:700}
+.keys{color:var(--dim);font-size:14px;margin-top:16px}
+</style>
+<section class="band st" id="stage" aria-label="Animated tutorial"><div class="wrap sg">
+  <div>
+    <canvas id="cv" role="img" aria-label="Animation for the current step"></canvas>
+    <div class="ctl">
+      <button id="prev" aria-label="Previous step"><svg viewBox="0 0 24 24"><path d="M6 5h2v14H6zM19 5v14L9 12z"/></svg></button>
+      <button id="play" aria-label="Pause"><svg viewBox="0 0 24 24"><path d="M7 5h4v14H7zM13 5h4v14h-4z"/></svg></button>
+      <button id="next" aria-label="Next step"><svg viewBox="0 0 24 24"><path d="M16 5h2v14h-2zM5 5v14l10-7z"/></svg></button>
+      <input id="scrub" type="range" min="0" max="1000" value="0" aria-label="Position within this step">
+    </div>
+    <div class="chips scroll" id="chips" role="group" aria-label="Steps"></div>
+  </div>
+  <aside class="nar" aria-live="polite">
+    <p class="step" id="stepNo">Step 1 of 7</p>
+
+    <article class="sc" data-name="Signs" data-dur="10">
+      <h2>Signs: a hard bilinear problem</h2>
+      <p>Give each row of a real matrix <span class="m">A</span> a sign <span class="m">x_i</span> and each column a sign <span class="m">y_j</span>. Cell <span class="m">(i,j)</span> adds <span class="m">a_{ij}x_iy_j</span> to the score: bright cells help, dark cells hurt.</p>
+      <p>There are <span class="m">2^{m+n}</span> patterns, and finding the best one is NP-hard in general. The optimum is the <span class="m">\infty\!\to\!1</span> norm of <span class="m">A</span>, a close cousin of MAX-CUT and the cut norm.</p>
+      <div class="fx">\mathrm{OPT}=\max_{x\in\{\pm1\}^m,\;y\in\{\pm1\}^n}\ \sum_{i,j}a_{ij}\,x_i\,y_j</div>
+    </article>
+
+    <article class="sc" data-name="Lift" data-dur="9" hidden>
+      <h2>Lift: signs become unit vectors</h2>
+      <p>A sign is a unit vector in one dimension. Relax each <span class="m">x_i</span> to a unit vector <span class="m">u_i</span> and each <span class="m">y_j</span> to a unit vector <span class="m">v_j</span>, and replace products by inner products.</p>
+      <p>Putting every vector on one axis gives back the sign patterns, so the relaxed optimum can only be larger.</p>
+      <div class="fx">\mathrm{SDP}=\max_{\|u_i\|=\|v_j\|=1}\ \sum_{i,j}a_{ij}\,\langle u_i,v_j\rangle\ \ \ge\ \mathrm{OPT}</div>
+    </article>
+
+    <article class="sc" data-name="SDP" data-dur="9" hidden>
+      <h2>The relaxation is a semidefinite program</h2>
+      <p>Collect every inner product in the Gram matrix <span class="m">X</span>. It is positive semidefinite with ones on the diagonal, and every such matrix comes from unit vectors. The score reads only the off-diagonal block, so it is linear in <span class="m">X</span>: a semidefinite program, solvable to any accuracy in polynomial time.</p>
+      <p>This page solves it by block coordinate ascent: <span class="m">u_i\leftarrow \mathrm{normalise}\big(\sum_j a_{ij}v_j\big)</span>, and the same for each <span class="m">v_j</span>.</p>
+      <div class="fx">\begin{gathered}\max\ \langle B,X\rangle\ \ \text{s.t.}\ \ X\succeq 0,\ \ X_{kk}=1\\[2pt] B=\tfrac12\begin{pmatrix}0&amp;A\\A^{\top}&amp;0\end{pmatrix}\end{gathered}</div>
+    </article>
+
+    <article class="sc" data-name="Round" data-dur="14" hidden>
+      <h2>Round with a random hyperplane</h2>
+      <p>Draw a Gaussian vector <span class="m">g</span> and keep only which side of the plane <span class="m">g^{\perp}</span> each vector lands on. Filled tips get <span class="m">+1</span>, hollow tips get <span class="m">-1</span>.</p>
+      <p>Every draw is a genuine sign pattern, so no single draw can beat OPT. What can be analysed is the average.</p>
+      <div class="fx">\begin{gathered}x_i=\operatorname{sgn}\langle g,u_i\rangle,\quad y_j=\operatorname{sgn}\langle g,v_j\rangle\\ g\sim\mathcal N(0,I)\end{gathered}</div>
+    </article>
+
+    <article class="sc" data-name="Identity" data-dur="15" hidden>
+      <h2>Grothendieck's identity</h2>
+      <p>Take one pair <span class="m">u,v</span> at angle <span class="m">\theta</span>. In the plane they span, a random line through the origin separates them exactly when it falls inside the angle between them (the shaded wedges), which happens with probability <span class="m">\theta/\pi</span>.</p>
+      <p>So the product of their signs averages <span class="m">1-2\theta/\pi</span>, a curved function of the inner product.</p>
+      <div class="fx">\begin{aligned}&amp;\mathbb E\big[\operatorname{sgn}\langle g,u\rangle\operatorname{sgn}\langle g,v\rangle\big]\\&amp;\quad=1-\frac{2\theta}{\pi}=\frac{2}{\pi}\arcsin\langle u,v\rangle\end{aligned}</div>
+    </article>
+
+    <article class="sc" data-name="Krivine" data-dur="9" hidden>
+      <h2>Krivine's trick straightens the curve</h2>
+      <p>Because arcsin bends, entries of <span class="m">A</span> with opposite signs are distorted by different amounts, and the average score can't be compared with SDP term by term.</p>
+      <p>Krivine first swaps in vectors with <span class="m">\langle u_i',v_j'\rangle=\sin(c\,\langle u_i,v_j\rangle)</span>. Rounding those gives <span class="m">\tfrac{2}{\pi}\arcsin(\sin ct)=\tfrac{2c}{\pi}t</span>, a straight line. Built from odd tensor powers following the Taylor series of sin, the new vectors have squared length <span class="m">\sinh c</span>, so <span class="m">c=\operatorname{arsinh}1=\ln(1+\sqrt2)</span>.</p>
+      <div class="fx">\begin{aligned}\mathrm{OPT}\ \ge\ \mathbb E\,[x^{\top}\!Ay]&amp;=\frac{2\ln(1+\sqrt2)}{\pi}\,\mathrm{SDP}\\&amp;\approx0.561\,\mathrm{SDP}\end{aligned}</div>
+    </article>
+
+    <article class="sc" data-name="Sandwich" data-dur="6" hidden>
+      <h2>The sandwich</h2>
+      <p>Put together, for every real matrix of every size, with one universal constant:</p>
+      <div class="fx">\begin{gathered}\mathrm{OPT}\ \le\ \mathrm{SDP}\ \le\ K_G\cdot\mathrm{OPT}\\[2pt] K_G\le\frac{\pi}{2\ln(1+\sqrt2)}\approx1.782\end{gathered}</div>
+      <p>As an algorithm this is Alon and Naor's method: solve the SDP, apply Krivine's rounding, and get at least 0.56 of the optimum in expectation, in polynomial time.</p>
+    </article>
+
+    <p class="live" id="live"></p>
+    <p class="keys">Keys: ← and → change step, space plays or pauses. Drag across a sphere to turn it.</p>
+  </aside>
+</div></section>
+
+<style>
+.lab{background:var(--sea2)}
+.lab h2{font-size:clamp(30px,3.6vw,44px)}
+.lede{color:var(--dim);max-width:70ch;margin:12px 0 26px}
+.lg{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.25fr);gap:clamp(24px,4vw,56px);align-items:start}
+@media(max-width:860px){.lg{grid-template-columns:minmax(0,1fr)}}
+.pre{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:16px}
+.pre button{min-height:44px;padding:0 14px;border-radius:22px;border:1px solid rgba(143,211,255,.32);background:transparent;font-size:15px}
+.pre button:hover{background:rgba(143,211,255,.14)}
+.mx{display:grid;gap:6px;align-items:center}
+.mx input{width:100%;height:44px;font:16px/1 "Hanken Grotesk",system-ui,sans-serif;text-align:center;color:#fff;background:rgba(255,255,255,.06);border:1px solid rgba(143,211,255,.3);border-radius:8px}
+.mx input:focus{border-color:var(--pink);outline:none;box-shadow:0 0 0 2px var(--pink)}
+.mx span{font-size:14px;text-align:center}
+.mx .u{color:var(--sky)}.mx .v{color:var(--pink)}
+.note{color:var(--dim);font-size:14px;margin:12px 0 0}
+.figs{display:flex;flex-wrap:wrap;gap:16px 40px;margin-bottom:22px}
+.figs div{max-width:15em}
+.figs .big{display:block;font-size:clamp(40px,5vw,52px);font-weight:300;line-height:1.05;color:var(--pink)}
+.figs .big.s{color:var(--sky)}
+.figs span+span{color:var(--dim);font-size:15px}
+.br{display:grid;grid-template-columns:minmax(0,12em) minmax(0,1fr) 4em;gap:6px 12px;align-items:center;margin-bottom:10px;font-size:15px}
+.br .tr{height:22px;background:rgba(255,255,255,.06);border-radius:4px;position:relative}
+.br .tr i{position:absolute;inset:0 auto 0 0;border-radius:4px}
+.br b{font-weight:600;text-align:right;font-variant-numeric:tabular-nums}
+@media(max-width:520px){.br{grid-template-columns:minmax(0,1fr) 4em}.br .tr{grid-column:1}.br>span{grid-column:1/-1}}
+</style>
+<section class="band lab" id="lab"><div class="wrap">
+  <h2>Try your own matrix</h2>
+  <p class="lede">Edit any entry and every step above is recomputed: the brute-force optimum, the SDP solution on the sphere and both roundings. Sizes stay at m + n ≤ 9, small enough for brute force and for an exact optimum to exist in three dimensions.</p>
+  <div class="lg">
+    <div>
+      <div class="pre" role="group" aria-label="Example matrices">
+        <button data-p="def">Tutorial 4×4</button>
+        <button data-p="chsh">CHSH 2×2</button>
+        <button data-p="3,3">Random 3×3</button>
+        <button data-p="4,4">Random 4×4</button>
+        <button data-p="4,5">Random 4×5</button>
+      </div>
+      <div class="mx" id="mx"></div>
+      <p class="note" id="mxNote">Rows carry the signs x<sub>i</sub> (vectors u<sub>i</sub>), columns the signs y<sub>j</sub> (vectors v<sub>j</sub>).</p>
+    </div>
+    <div>
+      <div class="figs">
+        <div><span class="big" id="fRatio">–</span><span>SDP ÷ OPT for this matrix; no matrix of any size can push it past K<sub>G</sub></span></div>
+        <div><span class="big s" id="fBest">–</span><span id="fBestL">best of 400 Krivine roundings</span></div>
+      </div>
+      <div id="bars"></div>
+    </div>
+  </div>
+</div></section>
+
+<style>
+.kg{background:var(--sky);color:var(--sea)}
+.kg h2{font-size:clamp(30px,3.6vw,44px)}
+.kg h3{font-size:26px;margin:44px 0 14px}
+.kg .lede{color:#183a5c}
+.nl{position:relative;height:226px;margin:8px 4px 10px}
+.nl .ax{position:absolute;left:0;right:0;top:96px;height:2px;background:var(--sea)}
+.nl .bd{position:absolute;top:84px;height:26px;border-radius:3px}
+.nl .t{position:absolute;top:104px;font-size:13px;transform:translateX(-50%)}
+.nl .mk{position:absolute;width:2px;background:var(--sea)}
+.nl .lb{position:absolute;font-size:14px;line-height:1.25;white-space:nowrap}
+.nl .lb b{display:block;font-size:17px}
+.nl .r{transform:translateX(-100%);text-align:right}
+.kf{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:22px 40px;margin-top:22px}
+.kf b{display:block;font-size:34px;font-weight:300;line-height:1.1}
+.kf p{margin:6px 0 0}
+.cp{display:flex;justify-content:space-between;align-items:end;gap:12px}
+.cp button{flex:none;white-space:nowrap;min-height:44px;padding:0 18px;border-radius:22px;border:0;background:var(--sea);color:#fff;font-size:15px}
+.kg pre{background:var(--sea);color:#e6f4ff;border-radius:12px;padding:18px 20px;font:14px/1.55 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;margin:10px 0 0}
+.nlc{font-size:15px;max-width:70ch;margin:18px 0 0;color:#183a5c}
+.src{font-size:14px;margin-top:36px;color:#183a5c}
+.src p{margin:4px 0}
+</style>
+<section class="band kg" id="kg"><div class="wrap">
+  <h2>How big is K<sub>G</sub>?</h2>
+  <p class="lede">Grothendieck proved in 1953 that a single constant works for every matrix. Its exact value is still open. These are the bounds that frame the relaxation above.</p>
+  <div class="nl" aria-label="Number line of known bounds on the Grothendieck constant">
+    <div class="bd" style="left:12.06%;width:75.22%;background:rgba(10,37,64,.16)"></div>
+    <div class="bd" style="left:38.29%;width:48.71%;background:var(--pink)"></div>
+    <div class="ax"></div>
+    <span class="t" style="left:0%">1.66</span><span class="t" style="left:28.57%">1.70</span><span class="t" style="left:57.14%">1.74</span>
+    <span class="mk" style="left:12.06%;top:30px;height:66px"></span>
+    <span class="lb" style="left:calc(12.06% + 8px);top:22px"><b>1.6769</b>Davie, Reeds</span>
+    <span class="mk" style="left:87.29%;top:30px;height:66px"></span>
+    <span class="lb r" style="left:calc(87.29% - 8px);top:22px"><b>1.7822</b>Krivine 1977</span>
+    <span class="mk" style="left:38.29%;top:96px;height:62px"></span>
+    <span class="lb" style="left:calc(38.29% + 8px);top:126px"><b>1.7136</b>6π/11, 2026 preprint</span>
+    <span class="mk" style="left:87.0%;top:96px;height:114px"></span>
+    <span class="lb r" style="left:calc(87% - 8px);top:180px"><b>1.7818</b>2026 preprint</span>
+  </div>
+  <p class="nlc">Grey: the classic range, from Davie and Reeds' lower bound to Krivine's π / (2 ln(1+√2)). Pink: the narrower range claimed by a 2026 preprint, which pins the first decimal of K<sub>G</sub> at 7.</p>
+  <div class="kf">
+    <div><b>sinh(π/2) ≈ 2.30</b><p>Grothendieck's own 1953 bound. Krivine's 1977 argument, the one animated above, brought it down to 1.7822.</p></div>
+    <div><b>K<sub>G</sub> &lt; 1.7822</b><p>Braverman, Makarychev, Makarychev and Naor (2011) showed Krivine's bound is not the truth, without saying by how much.</p></div>
+    <div><b>K<sub>G</sub>(2) = √2</b><p>With vectors restricted to a plane the constant is exactly √2. The CHSH preset reaches it: SDP = 2√2 against OPT = 2, Tsirelson's bound in quantum physics.</p></div>
+  </div>
+
+  <div class="cp"><h3>Reproduce it in Python</h3><button id="copy">Copy code</button></div>
+<pre id="code"><code>import numpy as np
+import cvxpy as cp
+
+def grothendieck_sdp(A):
+    m, n = A.shape
+    B = np.block([[np.zeros((m, m)), A / 2], [A.T / 2, np.zeros((n, n))]])
+    X = cp.Variable((m + n, m + n), PSD=True)
+    prob = cp.Problem(cp.Maximize(cp.trace(B @ X)), [cp.diag(X) == 1])
+    prob.solve()
+    return prob.value, X.value
+
+def krivine_round(A, X, trials=1000, seed=0):
+    rng = np.random.default_rng(seed)
+    m, n = A.shape
+    c = np.log(1 + np.sqrt(2))
+    Y = np.sinh(c * X)                       # same-side blocks
+    Y[:m, m:] = np.sin(c * X[:m, m:])        # cross block: sin(c&lt;u,v&gt;)
+    Y[m:, :m] = Y[:m, m:].T
+    w, V = np.linalg.eigh(Y)
+    W = V * np.sqrt(np.clip(w, 0, None))     # rows are u'_i, v'_j
+    best = -np.inf
+    for _ in range(trials):
+        s = np.where(W @ rng.standard_normal(m + n) &gt;= 0, 1, -1)
+        best = max(best, s[:m] @ A @ s[m:])
+    return best                              # E[score] = 0.561 * SDP
+
+A = np.random.default_rng(1).standard_normal((4, 4))
+sdp, X = grothendieck_sdp(A)
+print(sdp, krivine_round(A, X))</code></pre>
+
+  <div class="src">
+    <p>Sources: J.-L. Krivine (1977, 1979) for the 1.7822 bound; N. Alon and A. Naor, “Approximating the cut-norm via Grothendieck's inequality” (STOC 2004) for the 0.56 algorithm; A. M. Davie (1984) and J. A. Reeds (1991) for 1.6769.</p>
+    <p><a href="https://arxiv.org/abs/1103.6161">Braverman, Makarychev, Makarychev, Naor (2011)</a> · <a href="https://arxiv.org/abs/2608.11158">Saha, Li, Xue, Chaudhuri, Klivans, Kothari, Meka (2026 preprint)</a> · <a href="https://arxiv.org/abs/1101.4195">Pisier, “Grothendieck's theorem, past and present”</a></p>
+  </div>
+</div></section>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.js"></script>
+<script>
+{
+/* ---------- math engine ---------- */
+const CK = Math.log(1 + Math.SQRT2), PI = Math.PI;
+const rng = s => () => { s |= 0; s = s + 0x6D2B79F5 | 0; let t = Math.imul(s ^ s >>> 15, 1 | s); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
+const gauss = r => { let u = 0; while (!u) u = r(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * PI * r()); };
+const dot = (a, b) => { let s = 0; for (let i = 0; i < a.length; i++) s += a[i] * b[i]; return s; };
+const unit = a => { const l = Math.hypot(...a); return l > 1e-12 ? a.map(x => x / l) : null; };
+const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+const cl = (x, a = 0, b = 1) => x < a ? a : x > b ? b : x;
+const ez = x => { x = cl(x); return x * x * (3 - 2 * x); };
+const f2 = x => (Math.abs(x) < 5e-3 ? 0 : x).toFixed(2).replace('-', '−');
+const sub = i => String(i).replace(/\d/g, d => '₀₁₂₃₄₅₆₇₈₉'[d]);
+
+function score(A, U, V) { let s = 0; A.forEach((r, i) => r.forEach((a, j) => s += a * dot(U[i], V[j]))); return s; }
+function bestSigns(A) {
+  const m = A.length, n = A[0].length; let best = -Infinity, bx, by;
+  for (let k = 0; k < 1 << m; k++) {
+    const x = A.map((_, i) => (k >> i & 1) ? -1 : 1); let v = 0; const y = [];
+    for (let j = 0; j < n; j++) { let s = 0; for (let i = 0; i < m; i++) s += A[i][j] * x[i]; y.push(s >= 0 ? 1 : -1); v += Math.abs(s); }
+    if (v > best + 1e-12) { best = v; bx = x; by = y; }
+  }
+  return { val: best, x: bx, y: by };
+}
+function mixing(A, k, r, trace) {
+  const m = A.length, n = A[0].length, rv = () => unit(Array.from({ length: k }, () => gauss(r)));
+  const U = A.map(rv), V = A[0].map(rv);
+  let prev = score(A, U, V); if (trace) trace.push(prev);
+  for (let it = 0; it < 3000; it++) {
+    for (let i = 0; i < m; i++) { const s = new Array(k).fill(0); for (let j = 0; j < n; j++) for (let d = 0; d < k; d++) s[d] += A[i][j] * V[j][d]; const u = unit(s); if (u) U[i] = u; }
+    for (let j = 0; j < n; j++) { const s = new Array(k).fill(0); for (let i = 0; i < m; i++) for (let d = 0; d < k; d++) s[d] += A[i][j] * U[i][d]; const v = unit(s); if (v) V[j] = v; }
+    const cur = score(A, U, V); if (trace) trace.push(cur);
+    if (cur - prev < 1e-12 && it > 5) break; prev = cur;
+  }
+  return { U, V, val: score(A, U, V) };
+}
+function eig(S) {
+  const n = S.length, a = S.map(r => r.slice()), V = S.map((_, i) => S.map((_, j) => +(i === j)));
+  for (let sw = 0; sw < 100; sw++) {
+    let off = 0; for (let i = 0; i < n; i++) for (let j = i + 1; j < n; j++) off += a[i][j] ** 2;
+    if (off < 1e-22) break;
+    for (let p = 0; p < n; p++) for (let q = p + 1; q < n; q++) {
+      if (Math.abs(a[p][q]) < 1e-15) continue;
+      const th = (a[q][q] - a[p][p]) / (2 * a[p][q]), t = Math.sign(th || 1) / (Math.abs(th) + Math.sqrt(th * th + 1)), c = 1 / Math.sqrt(t * t + 1), s = t * c;
+      for (let k = 0; k < n; k++) { const x = a[k][p], y = a[k][q]; a[k][p] = c * x - s * y; a[k][q] = s * x + c * y; }
+      for (let k = 0; k < n; k++) { const x = a[p][k], y = a[q][k]; a[p][k] = c * x - s * y; a[q][k] = s * x + c * y; }
+      for (let k = 0; k < n; k++) { const x = V[k][p], y = V[k][q]; V[k][p] = c * x - s * y; V[k][q] = s * x + c * y; }
+    }
+  }
+  return { w: a.map((r, i) => r[i]), V };
+}
+function krivineVecs(U, V) {
+  const W = [...U, ...V], m = U.length;
+  const G = W.map((a, i) => W.map((b, j) => { const t = dot(a, b); return (i < m) === (j < m) ? Math.sinh(CK * t) : Math.sin(CK * t); }));
+  const { w, V: Q } = eig(G);
+  const R = G.map((_, i) => w.map((l, k) => Q[i][k] * Math.sqrt(Math.max(l, 0))));
+  return { U: R.slice(0, m), V: R.slice(m) };
+}
+function slerp(a, b, p) {
+  let d = dot(a, b);
+  if (d > 0.99999) return b.slice();
+  if (d < -0.999) { a = unit([a[0] + 0.05, a[1], a[2] + 0.05]); d = dot(a, b); }
+  const w = Math.acos(cl(d, -1, 1)), s = Math.sin(w), ka = Math.sin((1 - p) * w) / s, kb = Math.sin(p * w) / s;
+  return a.map((x, i) => ka * x + kb * b[i]);
+}
+function rotUp(m) { // rotation taking direction m to +y
+  const a = unit(m); if (!a) return p => p;
+  const b = [0, 1, 0], v = cross(a, b), s = Math.hypot(...v), c = dot(a, b);
+  if (s < 1e-9) return c > 0 ? p => p : p => [p[0], -p[1], -p[2]];
+  const K = [[0, -v[2], v[1]], [v[2], 0, -v[0]], [-v[1], v[0], 0]], f = (1 - c) / (s * s);
+  const R = [0, 1, 2].map(i => [0, 1, 2].map(j => (i === j) + K[i][j] + f * [0, 1, 2].reduce((t, k) => t + K[i][k] * K[k][j], 0)));
+  return p => R.map(r => dot(r, p));
+}
+
+/* ---------- derived data for the current matrix ---------- */
+const DEF = [[0.6, 0.1, 1.1, -0.6], [-0.4, 0.5, -1.4, -1.7], [0.8, -0.8, 1.5, 0.4], [-1.5, -1.5, -0.9, 1]];
+let A = DEF, D = null;
+try { const s = JSON.parse(localStorage.getItem('gsdp-matrix')); if (Array.isArray(s) && s.length && s.length + s[0].length <= 9 && s.every(r => r.length === s[0].length && r.every(Number.isFinite))) A = s; } catch (e) {}
+
+function build() {
+  const m = A.length, n = A[0].length, N = m + n, r = rng(11);
+  const o = bestSigns(A), full = mixing(A, N, r);
+  let best = null;
+  for (let k = 0; k < 24; k++) { const tr = []; const s = mixing(A, 3, r, tr); if (!best || s.val > best.val) best = { ...s, tr }; }
+  const SDP = Math.max(full.val, best.val);
+  const raw = [...best.U, ...best.V];
+  const sg = [...o.x, ...o.y];
+  const R = rotUp(raw.reduce((acc, p, k) => acc.map((x, d) => x + sg[k] * p[d]), [0, 0, 0]));
+  const fin = raw.map(p => unit(R(p)) || [0, 1, 0]);
+  const vecs = fin.map((p, k) => ({ fin: p, pole: [0, sg[k], 0], name: (k < m ? 'u' : 'v') + sub(k < m ? k + 1 : k - m + 1), fam: k < m ? 'u' : 'v', s0: sg[k] }));
+  const gram = fin.map(a => fin.map(b => dot(a, b)));
+  const amax = Math.max(1e-9, ...A.flat().map(Math.abs));
+  // Gray-code enumeration of all sign patterns
+  const total = 1 << N, vals = [], bests = []; let bs = -Infinity;
+  for (let k = 0; k < total; k++) {
+    const g = k ^ (k >> 1); let v = 0;
+    for (let i = 0; i < m; i++) for (let j = 0; j < n; j++) v += A[i][j] * ((g >> i & 1) ? -1 : 1) * ((g >> (m + j) & 1) ? -1 : 1);
+    vals.push(v); bs = Math.max(bs, v); bests.push(bs);
+  }
+  // rounding draws in 3-D (world coordinates)
+  const rr = rng(5), draws = Array.from({ length: 64 }, () => {
+    const g = [gauss(rr), gauss(rr), gauss(rr)], s = fin.map(p => dot(g, p) >= 0 ? 1 : -1);
+    let v = 0; for (let i = 0; i < m; i++) for (let j = 0; j < n; j++) v += A[i][j] * s[i] * s[m + j];
+    return { g, s, v };
+  });
+  let ePlain = 0; for (let i = 0; i < m; i++) for (let j = 0; j < n; j++) ePlain += A[i][j] * 2 / PI * Math.asin(cl(gram[i][m + j], -1, 1));
+  const eKriv = 2 * CK / PI * SDP;
+  // best-of rounding for the lab
+  const K = krivineVecs(full.U, full.V), r2 = rng(9); let bK = -Infinity, bP = -Infinity;
+  for (let t = 0; t < 400; t++) {
+    const g = Array.from({ length: N }, () => gauss(r2)), s = [...K.U, ...K.V].map(p => dot(g, p) >= 0 ? 1 : -1);
+    const h = [gauss(r2), gauss(r2), gauss(r2)], q = fin.map(p => dot(h, p) >= 0 ? 1 : -1);
+    let a = 0, b = 0; for (let i = 0; i < m; i++) for (let j = 0; j < n; j++) { a += A[i][j] * s[i] * s[m + j]; b += A[i][j] * q[i] * q[m + j]; }
+    bK = Math.max(bK, a); bP = Math.max(bP, b);
+  }
+  const tr = best.tr, ix = tr.findIndex(v => SDP - v < 1e-4 * Math.max(1, Math.abs(SDP))), sweeps = ix < 0 ? tr.length - 1 : Math.max(1, ix);
+  // identity scene samples
+  const ri = rng(3), lines = [0, 1, 2, 3].map(() => Array.from({ length: 30 }, () => ri() * 2 * PI));
+  D = { m, n, N, o, OPT: o.val, SDP, vecs, gram, amax, total, vals, bests, draws, ePlain, eKriv, bK, bP, tr, sweeps, lines,
+        vmin: Math.min(...vals), gap3: full.val - best.val };
+}
+
+/* ---------- canvas ---------- */
+const cv = document.getElementById('cv'), cx = cv.getContext('2d');
+const SKY = '#8fd3ff', PINK = '#ff5c8a', WH = '#ffffff', SEA = '#0a2540', DEEP = '#071b31';
+let W = 600, H = 400, DPR = 1, lastW = 0, yaw = 0.7, pitch = 0.36;
+const narrow = () => W < 560;
+function size() {
+  const w = cv.parentElement.clientWidth; if (!w || w === lastW) return; lastW = w;
+  const h = Math.round(w < 560 ? Math.min(620, w * 1.08) : cl(w * 0.6, 330, 560));
+  DPR = Math.min(2, window.devicePixelRatio || 1); cv.style.height = h + 'px';
+  cv.width = Math.round(w * DPR); cv.height = Math.round(h * DPR); W = w; H = h;
+}
+const cvObs = new ResizeObserver(size); cvObs.observe(cv.parentElement);
+const fs = () => narrow() ? 12.5 : 14;
+function txt(s, x, y, o = {}) {
+  cx.font = `${o.w || 500} ${o.s || fs()}px "Hanken Grotesk",system-ui,sans-serif`;
+  cx.fillStyle = o.c || WH; cx.textAlign = o.a || 'left'; cx.textBaseline = o.b || 'middle'; cx.fillText(s, x, y);
+}
+function ln(x1, y1, x2, y2, c, w = 1, dash) { cx.beginPath(); cx.setLineDash(dash || []); cx.strokeStyle = c; cx.lineWidth = w; cx.moveTo(x1, y1); cx.lineTo(x2, y2); cx.stroke(); cx.setLineDash([]); }
+function dotp(x, y, r, c, hollow) { cx.beginPath(); cx.arc(x, y, r, 0, 2 * PI); if (hollow) { cx.fillStyle = DEEP; cx.fill(); cx.strokeStyle = c; cx.lineWidth = 2; cx.stroke(); } else { cx.fillStyle = c; cx.fill(); } }
+function rr(x, y, w, h, r) { cx.beginPath(); cx.roundRect ? cx.roundRect(x, y, w, h, r) : cx.rect(x, y, w, h); }
+function split(f) {
+  return narrow() ? [{ x: 0, y: 0, w: W, h: H * f }, { x: 0, y: H * f, w: W, h: H * (1 - f) }]
+                  : [{ x: 0, y: 0, w: W * f, h: H }, { x: W * f, y: 0, w: W * (1 - f), h: H }];
+}
+function proj(p, ox, oy, R) {
+  const [x, y, z] = p, c1 = Math.cos(yaw), s1 = Math.sin(yaw), x1 = x * c1 + z * s1, z1 = -x * s1 + z * c1;
+  const c2 = Math.cos(pitch), s2 = Math.sin(pitch);
+  return [ox + R * x1, oy - R * (y * c2 - z1 * s2), y * s2 + z1 * c2];
+}
+function circle3(nrm, ox, oy, R, front, back, fill, lw = 1.5) {
+  const t = Math.abs(nrm[0]) < 0.9 ? [1, 0, 0] : [0, 0, 1], a = unit(cross(nrm, t)), b = cross(nrm, a);
+  const P = []; for (let i = 0; i <= 96; i++) { const f = 2 * PI * i / 96; P.push(proj(a.map((v, k) => v * Math.cos(f) + b[k] * Math.sin(f)), ox, oy, R)); }
+  if (fill) { cx.beginPath(); P.forEach((p, i) => i ? cx.lineTo(p[0], p[1]) : cx.moveTo(p[0], p[1])); cx.fillStyle = fill; cx.fill(); }
+  for (const [st, isF] of [[back, false], [front, true]]) {
+    if (!st) continue; cx.beginPath(); cx.setLineDash(isF ? [] : [4, 5]); cx.strokeStyle = st; cx.lineWidth = lw;
+    for (let i = 0; i < 96; i++) { if ((P[i][2] + P[i + 1][2] > 0) === isF) { cx.moveTo(P[i][0], P[i][1]); cx.lineTo(P[i + 1][0], P[i + 1][1]); } }
+    cx.stroke(); cx.setLineDash([]);
+  }
+}
+function sphere(ox, oy, R, al = 1) {
+  cx.globalAlpha = al;
+  const g = cx.createRadialGradient(ox - R * .35, oy - R * .4, R * .05, ox, oy, R);
+  g.addColorStop(0, 'rgba(143,211,255,.26)'); g.addColorStop(1, 'rgba(143,211,255,.04)');
+  cx.beginPath(); cx.arc(ox, oy, R, 0, 2 * PI); cx.fillStyle = g; cx.fill();
+  cx.strokeStyle = 'rgba(143,211,255,.45)'; cx.lineWidth = 1.2; cx.stroke();
+  circle3([0, 1, 0], ox, oy, R, 'rgba(143,211,255,.28)', 'rgba(143,211,255,.14)', null, 1);
+  cx.globalAlpha = 1;
+}
+function vecs(items, ox, oy, R, labels = true) {
+  const L = items.map(it => ({ ...it, q: proj(it.p, ox, oy, R) })).sort((a, b) => a.q[2] - b.q[2]);
+  for (const it of L) {
+    const [sx, sy, z] = it.q, col = it.fam === 'u' ? SKY : PINK;
+    cx.globalAlpha = z < -0.05 ? 0.5 : 1;
+    ln(ox, oy, sx, sy, col, 2.6);
+    dotp(sx, sy, 5.5, col, it.sg === -1);
+    if (labels) {
+      let dx = sx - ox, dy = sy - oy, d = Math.hypot(dx, dy); if (d < 10) { dx = 1; dy = -1; d = Math.SQRT2; }
+      const ux = dx / d, uy = dy / d;
+      txt(it.name + (it.sg ? (it.sg > 0 ? ' +' : ' −') : ''), sx + ux * 13, sy + uy * 13, { c: col, w: 600, a: ux > .35 ? 'left' : ux < -.35 ? 'right' : 'center' });
+    }
+  }
+  cx.globalAlpha = 1;
+}
+function wrap(s, x, y, mw, lh, o) {
+  cx.font = `${o.w || 500} ${o.s || fs()}px "Hanken Grotesk",system-ui,sans-serif`;
+  let line = '';
+  for (const w of s.split(' ')) { const tst = line ? line + ' ' + w : w; if (cx.measureText(tst).width > mw && line) { txt(line, x, y, o); y += lh; line = w; } else line = tst; }
+  if (line) txt(line, x, y, o);
+}
+function frame(r, pad) { return { x0: r.x + pad[3], x1: r.x + r.w - pad[1], y0: r.y + pad[0], y1: r.y + r.h - pad[2] }; }
+function hline(F, y, c, label, dash, right = true) {
+  ln(F.x0, y, F.x1, y, c, 1.5, dash);
+  if (label) txt(label, right ? F.x1 : F.x0, y - 10, { c, a: right ? 'right' : 'left', w: 600 });
+}
+
+/* ---------- scenes ---------- */
+function s1(t) {
+  const { m, n, N, total, vals, bests, o, amax, OPT, vmin } = D;
+  const done = t >= 8.4, k = Math.min(total - 1, Math.floor(cl((t - 0.8) / 7.4) * total));
+  const g = k ^ (k >> 1), x = done ? o.x : A.map((_, i) => (g >> i & 1) ? -1 : 1), y = done ? o.y : A[0].map((_, j) => (g >> (m + j) & 1) ? -1 : 1);
+  const flip = !done && k > 0 && t > 0.8 ? Math.round(Math.log2(g ^ ((k - 1) ^ ((k - 1) >> 1)))) : -1;
+  const [L, R] = split(narrow() ? 0.56 : 0.54);
+  const s = Math.min((L.w - 24) / (n + 1.2), (L.h - 24) / (m + 1.2), 64), gx = L.x + (L.w - s * (n + 1.2)) / 2 + s * 1.2, gy = L.y + (L.h - s * (m + 1.2)) / 2 + s * 1.2;
+  for (let j = 0; j < n; j++) { const on = y[j] > 0, X = gx + s * j + s / 2, Y = gy - s * .62; dotp(X, Y, s * .3, PINK, !on); if (flip === m + j) { cx.beginPath(); cx.arc(X, Y, s * .42, 0, 2 * PI); cx.strokeStyle = WH; cx.lineWidth = 2; cx.stroke(); } txt(on ? '+' : '−', X, Y + 1, { c: on ? SEA : PINK, w: 700, s: s * .38, a: 'center' }); }
+  for (let i = 0; i < m; i++) { const on = x[i] > 0, X = gx - s * .62, Y = gy + s * i + s / 2; dotp(X, Y, s * .3, SKY, !on); if (flip === i) { cx.beginPath(); cx.arc(X, Y, s * .42, 0, 2 * PI); cx.strokeStyle = WH; cx.lineWidth = 2; cx.stroke(); } txt(on ? '+' : '−', X, Y + 1, { c: on ? SEA : SKY, w: 700, s: s * .38, a: 'center' }); }
+  let cur = 0;
+  for (let i = 0; i < m; i++) for (let j = 0; j < n; j++) {
+    const a = A[i][j], c = a * x[i] * y[j], al = .12 + .62 * Math.abs(c) / amax; cur += c;
+    rr(gx + s * j + 2, gy + s * i + 2, s - 4, s - 4, 5);
+    cx.fillStyle = c > 0 ? `rgba(255,255,255,${al})` : 'rgba(2,10,22,.85)'; cx.fill();
+    if (c < 0) { cx.strokeStyle = 'rgba(255,255,255,.12)'; cx.lineWidth = 1; cx.stroke(); }
+    txt(f2(a).replace('.00', '').replace(/(\.\d)0$/, '$1'), gx + s * j + s / 2, gy + s * i + s / 2 + 1, { c: c > 0 && al > .45 ? SEA : c < 0 ? 'rgba(255,255,255,.55)' : WH, w: 600, s: Math.min(16, s * .32), a: 'center' });
+  }
+  // right: score + cloud of all scores so far
+  const F = frame(R, narrow() ? [62, 70, 20, 16] : [110, 70, 46, 16]);
+  txt(`xᵀAy = ${f2(done ? OPT : vals[k])}`, F.x0, R.y + (narrow() ? 18 : 40), { s: narrow() ? 20 : 26, w: 400 });
+  txt(done ? `best of all ${total} patterns` : `pattern ${k + 1} of ${total}`, F.x0, R.y + (narrow() ? 42 : 72), { c: 'rgba(255,255,255,.7)' });
+  const lo = Math.min(vmin, -0.05), hi = Math.max(OPT, 0.05), py = v => F.y1 - (v - lo) / (hi - lo) * (F.y1 - F.y0), px = i => F.x0 + (i + .5) / total * (F.x1 - F.x0);
+  ln(F.x0, py(0), F.x1, py(0), 'rgba(255,255,255,.18)', 1);
+  const shown = done ? total : (t < 0.8 ? 0 : k + 1), rad = total > 128 ? 1.8 : total > 32 ? 2.6 : 3.6;
+  cx.fillStyle = 'rgba(255,255,255,.55)';
+  for (let i = 0; i < shown; i++) { cx.beginPath(); cx.arc(px(i), py(vals[i]), rad, 0, 2 * PI); cx.fill(); }
+  if (shown) { cx.beginPath(); cx.strokeStyle = PINK; cx.lineWidth = 2; for (let i = 0; i < shown; i++) { const X = px(i), Y = py(bests[i]); i ? cx.lineTo(X, Y) : cx.moveTo(X, Y); } cx.stroke(); txt(`best ${f2(bests[shown - 1])}`, F.x1 + 6, py(bests[shown - 1]), { c: PINK, w: 700 }); }
+  txt('score of each pattern', F.x0, F.y1 + 14, { c: 'rgba(255,255,255,.6)', s: 12.5 });
+}
+
+function s2(t) {
+  const { vecs: V, m, n, OPT, SDP } = D;
+  const [L, R] = split(narrow() ? 0.66 : 0.64);
+  const ox = L.x + L.w / 2, oy = L.y + L.h / 2, Rr = Math.min(L.w, L.h) * 0.38;
+  const pa = ez(t / 1.2), sa = ez((t - 1.4) / 1), p = ez((t - 2.6) / 5.4);
+  const Q = V.map(v => slerp(v.pole, v.fin, p));
+  let val = 0; for (let i = 0; i < m; i++) for (let j = 0; j < n; j++) val += A[i][j] * dot(Q[i], Q[m + j]);
+  if (sa > 0) sphere(ox, oy, Rr, sa);
+  const top = proj([0, 1, 0], ox, oy, Rr), bot = proj([0, -1, 0], ox, oy, Rr);
+  ln(bot[0], bot[1], bot[0] + (top[0] - bot[0]) * pa, bot[1] + (top[1] - bot[1]) * pa, `rgba(255,255,255,${.85 - .55 * sa})`, 2);
+  if (pa > .9) { txt('+1', top[0] - 16, top[1], { a: 'right', c: 'rgba(255,255,255,.8)', w: 700 }); txt('−1', bot[0] - 16, bot[1], { a: 'right', c: 'rgba(255,255,255,.8)', w: 700 }); }
+  const stacked = p < 0.06;
+  vecs(Q.map((q, k) => ({ p: q, name: V[k].name, fam: V[k].fam })), ox, oy, Rr, !stacked);
+  if (stacked) for (const [sgn, P] of [[1, top], [-1, bot]]) {
+    const names = V.filter(v => v.s0 === sgn); let X = P[0] + 14;
+    for (const v of names) { txt(v.name, X, P[1], { c: v.fam === 'u' ? SKY : PINK, w: 600 }); X += 26; }
+  }
+  // horizontal gauge
+  const F = frame(R, narrow() ? [0, 26, 0, 26] : [0, 30, 0, 12]), gy = R.y + R.h / 2, hi = Math.max(SDP * 1.08, 1e-6);
+  const gx = v => F.x0 + cl(v / hi, 0, 1) * (F.x1 - F.x0);
+  rr(F.x0, gy - 9, F.x1 - F.x0, 18, 9); cx.fillStyle = 'rgba(255,255,255,.08)'; cx.fill();
+  rr(F.x0, gy - 9, Math.max(18, gx(val) - F.x0), 18, 9); cx.fillStyle = SKY; cx.fill();
+  ln(gx(OPT), gy - 26, gx(OPT), gy + 26, WH, 2); txt(`OPT ${f2(OPT)}`, gx(OPT), gy + 40, { a: 'center', w: 600 });
+  ln(gx(SDP), gy - 26, gx(SDP), gy + 26, PINK, 2); txt(`SDP ${f2(SDP)}`, gx(SDP) + 6, gy - 40, { a: 'right', c: PINK, w: 600 });
+  txt(`score ${f2(val)}`, F.x0, gy - (narrow() ? 40 : 76), { s: narrow() ? 18 : 22, w: 400 });
+}
+
+function heat(v) {
+  const s = cl((v + 1) / 2), A0 = [6, 22, 41], M = [31, 74, 117], B1 = [223, 243, 255];
+  const [a, b, f] = s < .5 ? [A0, M, s * 2] : [M, B1, s * 2 - 1];
+  return `rgb(${a.map((x, i) => Math.round(x + (b[i] - x) * f)).join(',')})`;
+}
+function s3(t) {
+  const { N, m, gram, vecs: V, tr, SDP, OPT } = D;
+  const [L, R] = split(narrow() ? 0.56 : 0.5);
+  const side = Math.min(L.w - 50, L.h - 50), cs = side / N, hx = L.x + (L.w - side) / 2 + 12, hy = L.y + (L.h - side) / 2 + 12;
+  const reveal = Math.floor(cl(t / 3) * N * N);
+  for (let k = 0; k < N; k++) {
+    const c = k < m ? SKY : PINK;
+    txt(V[k].name, hx - 8, hy + cs * k + cs / 2, { a: 'right', c, w: 600, s: Math.min(fs(), cs * .45) });
+    txt(V[k].name, hx + cs * k + cs / 2, hy - 10, { a: 'center', c, w: 600, s: Math.min(fs(), cs * .45) });
+  }
+  for (let q = 0; q < reveal; q++) {
+    const i = Math.floor(q / N), j = q % N, v = gram[i][j];
+    cx.fillStyle = heat(v); cx.fillRect(hx + cs * j + 1, hy + cs * i + 1, cs - 2, cs - 2);
+    if (cs >= 30) txt(i === j ? '1' : f2(v), hx + cs * j + cs / 2, hy + cs * i + cs / 2 + 1, { a: 'center', s: Math.min(13, cs * .3), c: v > .25 ? SEA : WH, w: i === j ? 700 : 500 });
+  }
+  ln(hx + cs * m, hy, hx + cs * m, hy + side, 'rgba(255,255,255,.55)', 1.5); ln(hx, hy + cs * m, hx + side, hy + cs * m, 'rgba(255,255,255,.55)', 1.5);
+  if (t > 3.1) {
+    cx.globalAlpha = ez((t - 3.1) / .6);
+    cx.setLineDash([6, 4]); cx.strokeStyle = PINK; cx.lineWidth = 2.5; cx.strokeRect(hx + cs * m, hy, side - cs * m, cs * m); cx.setLineDash([]);
+    txt('dashed: the only block the score reads', hx + side, hy + side + 16, { a: 'right', c: PINK, w: 600 });
+    cx.globalAlpha = 1;
+  }
+  // ascent chart
+  const show = tr.slice(0, Math.min(tr.length, Math.max(12, Math.min(60, D.sweeps + 4)))), F = frame(R, narrow() ? [30, 70, 34, 16] : [70, 74, 56, 22]);
+  const lo = Math.min(...show, OPT) - .05 * Math.abs(SDP || 1), hi = SDP + .06 * Math.abs(SDP || 1);
+  const py = v => F.y1 - (v - lo) / (hi - lo) * (F.y1 - F.y0), px = i => F.x0 + i / Math.max(1, show.length - 1) * (F.x1 - F.x0);
+  ln(F.x0, F.y1, F.x1, F.y1, 'rgba(255,255,255,.3)', 1);
+  hline(F, py(SDP), PINK, null, [6, 5]); txt(`SDP ${f2(SDP)}`, F.x1 + 6, py(SDP), { c: PINK, w: 600 });
+  hline(F, py(OPT), 'rgba(255,255,255,.5)', null, [2, 4]); txt(`OPT ${f2(OPT)}`, F.x1 + 6, py(OPT), { c: 'rgba(255,255,255,.8)', w: 600 });
+  const q = cl((t - 3.3) / 4.3) * (show.length - 1), k = Math.floor(q);
+  if (t > 3.3) {
+    cx.beginPath(); cx.strokeStyle = WH; cx.lineWidth = 2.2;
+    for (let i = 0; i <= k; i++) i ? cx.lineTo(px(i), py(show[i])) : cx.moveTo(px(i), py(show[i]));
+    const hx2 = k < show.length - 1 ? px(k) + (px(k + 1) - px(k)) * (q - k) : px(k), hy2 = k < show.length - 1 ? py(show[k] + (show[k + 1] - show[k]) * (q - k)) : py(show[k]);
+    cx.lineTo(hx2, hy2); cx.stroke(); dotp(hx2, hy2, 5, PINK);
+  }
+  txt('sweeps of coordinate ascent', F.x0, F.y1 + 16, { c: 'rgba(255,255,255,.65)', s: 12.5 });
+  txt('score', F.x0, F.y0 - 14, { c: 'rgba(255,255,255,.65)', s: 12.5 });
+}
+
+function drawIndex(t) { return t < 7.5 ? Math.floor(t / 1.5) + 1 : Math.min(64, 5 + Math.floor((t - 7.5) * 9)); }
+function s4(t) {
+  const { vecs: V, draws, OPT, SDP, ePlain, vmin } = D;
+  const [L, R] = split(narrow() ? 0.58 : 0.55);
+  const ox = L.x + L.w / 2, oy = L.y + L.h / 2 + 6, Rr = Math.min(L.w, L.h) * 0.36;
+  const k = drawIndex(t), d = draws[k - 1], gN = unit(d.g);
+  sphere(ox, oy, Rr);
+  circle3(gN, ox, oy, Rr, 'rgba(255,255,255,.85)', 'rgba(255,255,255,.3)', 'rgba(255,255,255,.07)', 2);
+  const gt = proj(gN.map(v => v * 1.22), ox, oy, Rr); ln(ox, oy, gt[0], gt[1], 'rgba(255,255,255,.75)', 1.5, [3, 3]); txt('g', gt[0] + 8, gt[1], { w: 700 });
+  vecs(V.map((v, i) => ({ p: v.fin, name: v.name, fam: v.fam, sg: d.s[i] })), ox, oy, Rr);
+  txt(`draw ${k}: xᵀAy = ${f2(d.v)}`, L.x + 14, L.y + 20, { w: 600 });
+  // chart
+  const F = frame(R, narrow() ? [24, 86, 30, 16] : [64, 96, 54, 20]);
+  const vs = draws.slice(0, k).map(x => x.v), lo0 = Math.min(...draws.map(x => x.v)), hi = SDP + .06 * Math.max(1e-6, SDP - lo0), lo = lo0 - .06 * Math.max(1e-6, SDP - lo0);
+  const py = v => F.y1 - (v - lo) / (hi - lo) * (F.y1 - F.y0), px = i => F.x0 + (i + .5) / 64 * (F.x1 - F.x0);
+  ln(F.x0, F.y1, F.x1, F.y1, 'rgba(255,255,255,.3)', 1);
+  ln(F.x0, py(SDP), F.x1, py(SDP), PINK, 1.5, [6, 5]); ln(F.x0, py(OPT), F.x1, py(OPT), WH, 1.5); ln(F.x0, py(ePlain), F.x1, py(ePlain), SKY, 1.5, [2, 4]);
+  const ly = [py(SDP), py(OPT), py(ePlain)]; for (let i = 1; i < 3; i++) ly[i] = Math.max(ly[i], ly[i - 1] + 16);
+  txt(`SDP ${f2(SDP)}`, F.x1 + 6, ly[0], { c: PINK, w: 600 }); txt(`OPT ${f2(OPT)}`, F.x1 + 6, ly[1], { w: 600 }); txt(`mean ${f2(ePlain)}`, F.x1 + 6, ly[2], { c: SKY, w: 600 });
+  let run = 0; cx.beginPath(); cx.strokeStyle = SKY; cx.lineWidth = 2.4;
+  vs.forEach((v, i) => { run += v; const Y = py(run / (i + 1)); i ? cx.lineTo(px(i), Y) : cx.moveTo(px(i), Y); }); cx.stroke();
+  vs.forEach((v, i) => dotp(px(i), py(v), i === k - 1 ? 5 : 3, i === k - 1 ? WH : 'rgba(255,255,255,.5)'));
+  txt(`running average ${f2(run / k)} · exact mean ${f2(ePlain)}`, F.x0, F.y0 - 16, { c: SKY, w: 600 });
+  txt('one dot per draw', F.x0, F.y1 + 16, { c: 'rgba(255,255,255,.65)', s: 12.5 });
+}
+
+const TH = [35, 80, 125, 160].map(d => d * PI / 180);
+function s5(t) {
+  const [L, R] = split(narrow() ? 0.5 : 0.44);
+  const ox = L.x + L.w / 2, oy = L.y + L.h / 2 - 8, r = Math.min(L.w, L.h) * 0.34, a0 = 20 * PI / 180;
+  const sweep = t >= 12, si = Math.min(3, Math.floor(t / 3)), th = sweep ? (5 + cl((t - 12) / 2.6) * 170) * PI / 180 : TH[si];
+  const au = a0, av = a0 + th, P = a => [ox + r * Math.cos(a), oy - r * Math.sin(a)];
+  cx.beginPath(); cx.arc(ox, oy, r, 0, 2 * PI); cx.strokeStyle = 'rgba(143,211,255,.4)'; cx.lineWidth = 1.2; cx.stroke();
+  for (const off of [0, PI]) { cx.beginPath(); cx.moveTo(ox, oy); cx.arc(ox, oy, r * 1.15, -(au + off), -(av + off), true); cx.closePath(); cx.fillStyle = 'rgba(255,92,138,.2)'; cx.fill(); }
+  const ls = D.lines[si], nl = sweep ? 0 : Math.min(30, Math.floor((t - 3 * si) / 0.085) + 1);
+  let sep = 0, prod = 0, su = 1, sv = 1;
+  for (let k = 0; k < nl; k++) {
+    const ps = ls[k], a = Math.sign(Math.cos(ps - au)) || 1, b = Math.sign(Math.cos(ps - av)) || 1; prod += a * b; if (a * b < 0) sep++;
+    const age = nl - 1 - k; if (age > 4) continue;
+    const dx = Math.cos(ps + PI / 2) * r * 1.3, dy = -Math.sin(ps + PI / 2) * r * 1.3;
+    cx.globalAlpha = age ? .4 / age : 1; ln(ox - dx, oy - dy, ox + dx, oy + dy, a * b < 0 ? PINK : WH, age ? 1.5 : 2.5); cx.globalAlpha = 1;
+    if (!age) { su = a; sv = b; }
+  }
+  const [ux, uy] = P(au), [vx, vy] = P(av);
+  ln(ox, oy, ux, uy, SKY, 3); dotp(ux, uy, 6, SKY, nl && su < 0); ln(ox, oy, vx, vy, PINK, 3); dotp(vx, vy, 6, PINK, nl && sv < 0);
+  txt('u' + (nl ? (su > 0 ? ' +' : ' −') : ''), ux + 12, uy, { c: SKY, w: 700 });
+  txt('v' + (nl ? (sv > 0 ? ' +' : ' −') : ''), vx + (Math.cos(av) < 0 ? -12 : 12), vy - 6, { c: PINK, w: 700, a: Math.cos(av) < 0 ? 'right' : 'left' });
+  const lab = P(a0 + th / 2).map((v, i) => i ? oy + (v - oy) * .32 : ox + (v - ox) * .32); txt('θ', lab[0], lab[1], { w: 700, a: 'center' });
+  txt(`θ = ${Math.round(th * 180 / PI)}°` + (sweep ? '' : `   separated ${sep} of ${nl}`), L.x + L.w / 2, L.y + L.h - 18, { a: 'center', w: 600 });
+  // plot
+  const F = frame(R, narrow() ? [30, 22, 50, 40] : [56, 30, 56, 46]);
+  const px = v => F.x0 + (v + 1) / 2 * (F.x1 - F.x0), py = v => F.y1 - (v + 1) / 2 * (F.y1 - F.y0);
+  ln(px(-1), py(0), px(1), py(0), 'rgba(255,255,255,.25)', 1); ln(px(0), py(-1), px(0), py(1), 'rgba(255,255,255,.25)', 1);
+  ln(px(-1), py(-1), px(1), py(1), 'rgba(255,255,255,.35)', 1.2, [4, 5]);
+  cx.beginPath(); cx.strokeStyle = SKY; cx.lineWidth = 2.6;
+  for (let i = 0; i <= 120; i++) { const v = -1 + i / 60, Y = py(2 / PI * Math.asin(v)); i ? cx.lineTo(px(v), Y) : cx.moveTo(px(v), Y); } cx.stroke();
+  txt('(2/π)·arcsin⟨u,v⟩', px(.08), py(.62), { c: SKY, w: 600, a: 'right' });
+  txt('⟨u,v⟩', px(.55), py(.58) + 2, { c: 'rgba(255,255,255,.6)', s: 12.5 });
+  for (const [v, l] of [[-1, '−1'], [1, '1']]) { txt(l, px(v), py(-1) + 14, { a: 'center', c: 'rgba(255,255,255,.6)', s: 12.5 }); txt(l, px(-1) - 8, py(v), { a: 'right', c: 'rgba(255,255,255,.6)', s: 12.5 }); }
+  txt('⟨u,v⟩ = cos θ', px(0), F.y1 + 32, { a: 'center', c: 'rgba(255,255,255,.7)', s: 12.5 });
+  txt('average sign product', F.x0 - 6, F.y0 - 16, { c: 'rgba(255,255,255,.7)', s: 12.5 });
+  for (let i = 0; i < (sweep ? 4 : si); i++) { const m = D.lines[i].reduce((s, ps) => s + (Math.sign(Math.cos(ps - au)) || 1) * (Math.sign(Math.cos(ps - au - TH[i])) || 1), 0) / 30; dotp(px(Math.cos(TH[i])), py(m), 5, WH); }
+  if (sweep) dotp(px(Math.cos(th)), py(2 / PI * Math.asin(Math.cos(th))), 7, PINK);
+  else if (nl) dotp(px(Math.cos(th)), py(prod / nl), 7, PINK);
+}
+
+function s6(t) {
+  const F = frame({ x: 0, y: 0, w: W, h: H }, narrow() ? [44, 20, 70, 40] : [50, 40, 70, 70]);
+  const px = v => F.x0 + (v + 1) / 2 * (F.x1 - F.x0), py = v => F.y1 - (v + 1) / 2 * (F.y1 - F.y0);
+  const s = ez((t - 1.5) / 4.5), pre = v => (1 - s) * v + s * Math.sin(CK * v), comp = v => 2 / PI * Math.asin(cl(pre(v), -1, 1));
+  ln(px(-1), py(0), px(1), py(0), 'rgba(255,255,255,.25)', 1); ln(px(0), py(-1), px(0), py(1), 'rgba(255,255,255,.25)', 1);
+  for (const [v, l] of [[-1, '−1'], [-.5, '−0.5'], [.5, '0.5'], [1, '1']]) { txt(l, px(v), py(0) + 16, { a: 'center', c: 'rgba(255,255,255,.55)', s: 12.5 }); txt(l, px(0) - 8, py(v), { a: 'right', c: 'rgba(255,255,255,.55)', s: 12.5 }); }
+  const curve = (fn, c, w, dash) => { cx.beginPath(); cx.setLineDash(dash || []); cx.strokeStyle = c; cx.lineWidth = w; for (let i = 0; i <= 160; i++) { const v = -1 + i / 80; i ? cx.lineTo(px(v), py(fn(v))) : cx.moveTo(px(v), py(fn(v))); } cx.stroke(); cx.setLineDash([]); };
+  curve(v => 2 / PI * Math.asin(v), SKY, 2.4);
+  if (s > 0) curve(pre, PINK, 2, [7, 6]);
+  curve(comp, WH, 3.2);
+  txt('plain rounding: (2/π)·arcsin t', px(-.95), py(.82), { c: SKY, w: 600 });
+  if (s > .05) { cx.globalAlpha = s; txt('pre-warp: sin(c·t)', px(.98), py(-.5), { a: 'right', c: PINK, w: 600 }); cx.globalAlpha = 1; }
+  txt(s > .95 ? (narrow() ? 'after Krivine: 0.561·t' : 'after Krivine: (2c/π)·t ≈ 0.561·t') : 'rounding after the pre-warp', px(.98), py(-.72), { a: 'right', w: 700 });
+  if (s > .95) { dotp(px(1), py(comp(1)), 5, WH); txt('0.561', px(1), py(comp(1)) + 22, { a: 'right', w: 700 }); }
+  txt('inner product t = ⟨u,v⟩', F.x1, F.y1 + 26, { a: 'right', c: 'rgba(255,255,255,.7)', s: 12.5 });
+  txt('expected sign product', F.x0, F.y0 - 22, { c: 'rgba(255,255,255,.7)', s: 12.5 });
+  txt('c = ln(1+√2) ≈ 0.8814, chosen so that sinh c = 1', F.x0, F.y1 + 50, { c: 'rgba(255,255,255,.7)', s: 12.5 });
+}
+
+function s7(t) {
+  const { OPT, SDP, ePlain, eKriv } = D, KC = PI / (2 * CK);
+  const rows = [['Krivine rounding, expected', eKriv, PINK], ['Hyperplane rounding, expected', ePlain, 'rgba(255,92,138,.6)'], ['OPT, best signs', OPT, WH], ['SDP relaxation', SDP, SKY], ['Krivine ceiling 1.782 × OPT', KC * OPT, null]];
+  const nar = narrow(), top = 30, rh = Math.min(70, (H - top - (nar ? 96 : 60)) / rows.length), lw = nar ? 0 : Math.min(250, W * .34), x0 = 16 + lw, x1 = W - 70;
+  const mx = Math.max(KC * OPT, SDP, 1e-6) * 1.02, bx = v => x0 + cl(v / mx) * (x1 - x0);
+  rows.forEach(([l, v, c], i) => {
+    const y = top + i * rh + (nar ? 22 : rh / 2), g = ez((t - i * .35) / 1.4), h = Math.min(26, rh * .42);
+    txt(l, nar ? x0 : 16, nar ? y - h / 2 - 12 : y, { c: c || SKY, w: 600 });
+    rr(x0, y - h / 2, x1 - x0, h, 4); cx.fillStyle = 'rgba(255,255,255,.05)'; cx.fill();
+    if (c) { rr(x0, y - h / 2, Math.max(0, (bx(v) - x0) * g), h, 4); cx.fillStyle = c; cx.fill(); }
+    else { cx.setLineDash([6, 5]); rr(x0, y - h / 2, (bx(v) - x0) * g, h, 4); cx.strokeStyle = SKY; cx.lineWidth = 2; cx.stroke(); cx.setLineDash([]); }
+    if (g > .9) txt(f2(v), x0 + (bx(v) - x0) * g + 8, y, { w: 700, c: c || SKY });
+  });
+  if (t > 2.6) {
+    cx.globalAlpha = ez((t - 2.6) / .8);
+    const y = top + 5 * rh + (nar ? 10 : 6);
+    const yy = Math.min(H - (nar ? 46 : 36), y + 4);
+    txt(`Here SDP = ${OPT > 1e-9 ? (SDP / OPT).toFixed(3) : '–'} × OPT.`, nar ? x0 : 16, yy, { w: 700 });
+    wrap('No matrix of any size pushes the factor past Grothendieck\'s constant.', nar ? x0 : 16, yy + 22, W - 32, 19, { c: 'rgba(255,255,255,.8)' });
+    cx.globalAlpha = 1;
+  }
+}
+
+const SC = [s1, s2, s3, s4, s5, s6, s7];
+
+/* ---------- player ---------- */
+const arts = [...document.querySelectorAll('.sc')], chips = document.getElementById('chips'), scrub = document.getElementById('scrub');
+const playB = document.getElementById('play'), stepNo = document.getElementById('stepNo'), live = document.getElementById('live');
+const RM = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const durs = arts.map(a => +a.dataset.dur);
+let cur = 0, t = 0, playing = !RM, hold = 0, last = performance.now(), drag = null;
+chips.innerHTML = arts.map((a, i) => `<button data-i="${i}">${a.dataset.name}</button>`).join('');
+const ICON = { play: '<svg viewBox="0 0 24 24"><path d="M7 5v14l12-7z"/></svg>', pause: '<svg viewBox="0 0 24 24"><path d="M7 5h4v14H7zM13 5h4v14h-4z"/></svg>' };
+
+function liveText(i) {
+  const { OPT, SDP, ePlain, eKriv, total, sweeps } = D, tight = SDP - OPT < 1e-6;
+  return [
+    `All ${total} sign patterns checked: <b>OPT = ${f2(OPT)}</b>.`,
+    tight ? `This matrix has no gap: <b>SDP = OPT = ${f2(OPT)}</b>. Try another in the lab below.` : `Opening the axis into a sphere lifts the score from OPT = ${f2(OPT)} to <b>SDP = ${f2(SDP)}</b>.`,
+    `Coordinate ascent from a random start reaches <b>SDP = ${f2(SDP)}</b> in about ${sweeps} sweeps.`,
+    `With these vectors a draw scores <b>${f2(ePlain)}</b> on average, against OPT = ${f2(OPT)} and SDP = ${f2(SDP)}.`,
+    `Each white dot averages 30 random lines; the curve is the exact value.`,
+    `For this matrix: 0.561 × ${f2(SDP)} = <b>${f2(eKriv)}</b>, which can't exceed OPT = ${f2(OPT)}.`,
+    `Here SDP ÷ OPT = <b>${OPT > 1e-9 ? (SDP / OPT).toFixed(3) : '–'}</b>; over all matrices the worst case is K<sub>G</sub>.`
+  ][i];
+}
+function go(i, keepT) {
+  cur = cl(i, 0, SC.length - 1); t = keepT ? Math.min(t, durs[cur]) : (RM && !playing ? durs[cur] : 0); hold = 0;
+  arts.forEach((a, k) => a.hidden = k !== cur);
+  chips.querySelectorAll('button').forEach((b, k) => k === cur ? b.setAttribute('aria-current', 'step') : b.removeAttribute('aria-current'));
+  stepNo.textContent = `Step ${cur + 1} of ${SC.length}`;
+  live.innerHTML = liveText(cur);
+}
+function setPlay(p) { playing = p; playB.innerHTML = p ? ICON.pause : ICON.play; playB.setAttribute('aria-label', p ? 'Pause' : 'Play'); }
+playB.onclick = () => { if (!playing && t >= durs[cur] - 1e-3) { if (cur === SC.length - 1) go(0); else t = 0; } setPlay(!playing); };
+document.getElementById('prev').onclick = () => go(cur - 1);
+document.getElementById('next').onclick = () => go(cur + 1);
+chips.onclick = e => { const b = e.target.closest('button'); if (b) go(+b.dataset.i); };
+scrub.oninput = () => { setPlay(false); t = scrub.value / 1000 * durs[cur]; };
+document.addEventListener('keydown', e => {
+  if (e.target.closest('input,textarea,select')) return;
+  if (e.key === 'ArrowRight') { go(cur + 1); e.preventDefault(); }
+  else if (e.key === 'ArrowLeft') { go(cur - 1); e.preventDefault(); }
+  else if (e.key === ' ' && !e.target.closest('button,a')) { playB.click(); e.preventDefault(); }
+});
+cv.addEventListener('pointerdown', e => { drag = e.clientX; cv.style.cursor = 'grabbing'; });
+addEventListener('pointermove', e => { if (drag != null) { yaw += (e.clientX - drag) * 0.012; drag = e.clientX; } });
+for (const ev of ['pointerup', 'pointercancel']) addEventListener(ev, () => { drag = null; cv.style.cursor = 'grab'; });
+
+function loop(now) {
+  const dt = Math.min(0.05, (now - last) / 1000); last = now;
+  if (playing) {
+    if (!RM) yaw += dt * 0.22;
+    if (t < durs[cur]) t = Math.min(durs[cur], t + dt);
+    else if (cur < SC.length - 1) { hold += dt; if (hold > 2.2) go(cur + 1); }
+    else setPlay(false);
+  }
+  scrub.value = Math.round(t / durs[cur] * 1000);
+  cx.setTransform(DPR, 0, 0, DPR, 0, 0); cx.clearRect(0, 0, W, H);
+  try { SC[cur](t); } catch (err) { txt('Drawing error: ' + err.message, 16, 24, { c: PINK }); }
+  requestAnimationFrame(loop);
+}
+
+/* ---------- lab ---------- */
+const mx = document.getElementById('mx');
+function renderMatrix() {
+  const m = A.length, n = A[0].length;
+  mx.style.gridTemplateColumns = `2.2em repeat(${n}, minmax(0,1fr))`;
+  let h = '<span></span>' + A[0].map((_, j) => `<span class="v">v${sub(j + 1)}</span>`).join('');
+  A.forEach((r, i) => { h += `<span class="u">u${sub(i + 1)}</span>` + r.map((a, j) => `<input id="a${i}_${j}" type="number" step="0.1" inputmode="decimal" value="${a}" aria-label="Entry row ${i + 1}, column ${j + 1}">`).join(''); });
+  mx.innerHTML = h;
+}
+function renderResults() {
+  const { OPT, SDP, ePlain, eKriv, bK, bP, gap3 } = D, KC = PI / (2 * CK);
+  document.getElementById('fRatio').textContent = OPT > 1e-9 ? (SDP / OPT).toFixed(3) : '–';
+  document.getElementById('fBest').textContent = f2(bK);
+  document.getElementById('fBestL').textContent = bK >= OPT - 1e-9 ? 'best of 400 Krivine roundings: it found the optimum' : 'best of 400 Krivine roundings';
+  const mxv = Math.max(KC * OPT, SDP, 1e-9);
+  const rows = [['Krivine rounding, expected', eKriv, 'var(--pink)'], ['Hyperplane rounding, expected', ePlain, 'rgba(255,92,138,.6)'], ['Best of 400 hyperplane draws', bP, 'rgba(255,255,255,.45)'], ['OPT by brute force', OPT, '#fff'], ['SDP', SDP, 'var(--sky)'], ['1.782 × OPT ceiling', KC * OPT, 'transparent;border:2px dashed var(--sky)']];
+  document.getElementById('bars').innerHTML = rows.map(([l, v, c]) => `<div class="br"><span>${l}</span><div class="tr"><i style="width:${Math.max(0, v / mxv * 100).toFixed(1)}%;background:${c}"></i></div><b>${f2(v)}</b></div>`).join('');
+  document.getElementById('mxNote').innerHTML = gap3 > 1e-4 ? 'The 3-D picture above sits slightly below the full SDP optimum for this matrix; the numbers use the full solution.' : 'Rows carry the signs x<sub>i</sub> (vectors u<sub>i</sub>), columns the signs y<sub>j</sub> (vectors v<sub>j</sub>).';
+}
+function refresh(keepScene = true) { build(); renderResults(); go(cur, keepScene); try { localStorage.setItem('gsdp-matrix', JSON.stringify(A)); } catch (e) {} }
+let tm = 0;
+mx.addEventListener('input', e => {
+  const m = e.target.id.match(/^a(\d+)_(\d+)$/); if (!m) return;
+  const v = parseFloat(e.target.value); if (!Number.isFinite(v)) return;
+  A = A.map(r => r.slice()); A[+m[1]][+m[2]] = v;
+  clearTimeout(tm); tm = setTimeout(refresh, 250);
+});
+document.querySelector('.pre').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return; const p = b.dataset.p;
+  if (p === 'def') A = DEF.map(r => r.slice());
+  else if (p === 'chsh') A = [[1, 1], [1, -1]];
+  else { const [m, n] = p.split(',').map(Number), r = rng((Math.random() * 1e9) | 0); A = Array.from({ length: m }, () => Array.from({ length: n }, () => Math.round(gauss(r) * 10) / 10 || 0.1)); }
+  renderMatrix(); refresh(); go(0); setPlay(!RM);
+});
+document.getElementById('copy').onclick = async e => {
+  const b = e.currentTarget, code = document.getElementById('code').textContent;
+  try { await navigator.clipboard.writeText(code); b.textContent = 'Copied'; }
+  catch (err) { const r = document.createRange(); r.selectNodeContents(document.getElementById('code')); getSelection().removeAllRanges(); getSelection().addRange(r); b.textContent = 'Selected, press Ctrl+C'; }
+  setTimeout(() => b.textContent = 'Copy code', 2000);
+};
+
+/* ---------- maths typesetting ---------- */
+function typeset() {
+  if (!window.katex) return;
+  document.querySelectorAll('.sc .m').forEach(el => { try { katex.render(el.textContent, el, { throwOnError: false }); } catch (e) {} });
+  document.querySelectorAll('.sc .fx').forEach(el => { try { katex.render(el.textContent, el, { throwOnError: false, displayMode: true }); } catch (e) {} });
+}
+
+/* ---------- start ---------- */
+size(); build(); renderMatrix(); renderResults(); typeset(); go(0); setPlay(playing);
+requestAnimationFrame(loop);
+}
+</script>
+</body>
+</html>

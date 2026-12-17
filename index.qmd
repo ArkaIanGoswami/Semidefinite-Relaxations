@@ -1,0 +1,9 @@
+---
+title: "Semidefinite relaxations"
+toc: false
+---
+
+1. [Max-cut and the Goemans–Williamson algorithm](max-cut.qmd): the semidefinite relaxation of a quadratic problem over the cube, random-hyperplane rounding, and the $0.878$-approximation for max-cut.
+2. [Grothendieck's inequality](grothendieck.qmd): the relaxation of bilinear forms is within a universal constant of the optimum, proved by Krivine's rounding.
+
+[Animation: the Grothendieck SDP relaxation](animations/grothendieck-sdp.html), in seven interactive steps.

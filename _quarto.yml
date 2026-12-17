@@ -1,0 +1,30 @@
+project:
+  type: website
+  output-dir: docs
+  render:
+    - index.qmd
+    - max-cut.qmd
+    - grothendieck.qmd
+  resources:
+    - animations/
+
+website:
+  title: "Semidefinite relaxations"
+  navbar:
+    left:
+      - href: max-cut.qmd
+        text: Max-cut
+      - href: grothendieck.qmd
+        text: "Grothendieck's inequality"
+      - href: animations/grothendieck-sdp.html
+        text: Animation
+
+format:
+  html:
+    theme: cosmo
+    css: styles.css
+    toc: true
+    toc-title: "On this page"
+    html-math-method: mathjax
+    fig-align: center
+    smooth-scroll: true

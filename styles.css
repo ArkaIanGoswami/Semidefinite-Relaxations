@@ -1,0 +1,48 @@
+/* Theorem-style blocks: a thin accent rule, like a margin note */
+.theorem, .proof {
+  margin: 1.2rem 0;
+}
+.theorem {
+  border-left: 3px solid #534AB7;
+  padding: 0.2rem 0 0.2rem 1rem;
+}
+.proof {
+  border-left: 3px solid #d9d9e3;
+  padding: 0.1rem 0 0.1rem 1rem;
+}
+
+/* Long display equations scroll inside their own box on narrow screens */
+mjx-container[display="true"] {
+  display: block;
+  max-width: 100%;
+  overflow-x: auto;
+  overflow-y: hidden;
+  padding: 2px 0;
+}
+mjx-container[display="true"][width="full"] {
+  min-width: 0 !important;
+}
+
+/* Figures exported from TikZ */
+.quarto-figure img {
+  max-width: 100%;
+  height: auto;
+}
+
+/* The three-panel overview figure stays readable on phones: it scrolls sideways */
+@media (max-width: 600px) {
+  #fig-pipeline figure > div { overflow-x: auto; }
+  #fig-pipeline img { min-width: 560px; }
+}
+
+/* Embedded animation */
+.anim-frame {
+  width: 100%;
+  height: 820px;
+  border: 0;
+  border-radius: 12px;
+  background: #0a2540;
+}
+@media (max-width: 860px) {
+  .anim-frame { height: 1180px; }
+}

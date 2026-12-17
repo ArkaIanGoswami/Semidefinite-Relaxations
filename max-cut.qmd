@@ -1,0 +1,220 @@
+---
+title: "Max-cut and the Goemans–Williamson algorithm"
+number-sections: true
+---
+
+::: {.hidden}
+$$
+\newcommand{\R}{\mathbb{R}}
+\newcommand{\E}{\mathbb{E}}
+\newcommand{\ip}[2]{\langle #1,#2\rangle}
+\newcommand{\sgn}{\operatorname{sgn}}
+\newcommand{\INT}{\operatorname{INT}}
+\newcommand{\SDP}{\operatorname{SDP}}
+\newcommand{\CUT}{\operatorname{CUT}}
+\newcommand{\MC}{\operatorname{MAX\text{-}CUT}}
+\newcommand{\rank}{\operatorname{rank}}
+$$
+:::
+
+## The idea {.unnumbered}
+
+Many combinatorial problems ask for the best choice of signs $x\in\{-1,1\}^n$ for a quadratic objective.
+Such problems are not convex and are usually NP-hard. The strategy has three moves (@fig-pipeline):
+*relax* by letting each sign become a unit vector, which gives a convex semidefinite program;
+*solve* the relaxation in polynomial time; and *round* back to signs by cutting the vectors with a random hyperplane.
+A Gaussian vector looks the same in every direction, so the rounding only sees the angles between vectors.
+One identity about the signs of correlated Gaussians then measures exactly how much the rounding loses.
+
+![The whole method on the 5-cycle. (a) A maximum cut: 4 of the 5 edges are cut. (b) The SDP optimum puts adjacent vertices $144^\circ$ apart. (c) A random line through the origin assigns the signs, which recovers a maximum cut.](figures/pipeline.svg){#fig-pipeline width="640px" fig-alt="Three panels: a five-cycle with a maximum cut, the SDP solution drawn as five unit vectors forming a pentagram, and the same vectors coloured by which side of a random line they fall on."}
+
+## Quadratic optimization over the cube
+
+For a symmetric $A\in\R^{n\times n}$, the problem is
+$$
+\INT(A):=\max_{x\in\{-1,1\}^n}\ip{Ax}{x}=\max_{x\in\{-1,1\}^n}\sum_{i,j}A_{ij}x_ix_j .
+$$
+The feasible set is the $2^n$ corners of a cube, so there is no convexity to use. Computing $\INT(A)$ is NP-hard in general, and max-cut is the standard example.
+
+::: {#def-maxcut}
+## Maximum cut
+Let $G=(V,E)$ be a simple graph on $V=\{1,\dots,n\}$ with adjacency matrix $A$. A sign vector $x\in\{-1,1\}^n$ splits $V$ into two sides, and
+$$
+\begin{gathered}
+\CUT(G,x)=\#\bigl\{\{i,j\}\in E:\ x_i\neq x_j\bigr\}=\tfrac14\sum_{i,j}A_{ij}(1-x_ix_j),\\[2pt]
+\MC(G)=\max_{x}\CUT(G,x).
+\end{gathered}
+$$
+:::
+
+**Where the $\tfrac14$ comes from.** For an edge, $1-x_ix_j$ is $2$ if the endpoints disagree and $0$ otherwise. The ordered sum also counts every edge twice, as $(i,j)$ and $(j,i)$. Using $\sum_{i,j}A_{ij}=2|E|$,
+$$
+\CUT(G,x)=\tfrac12|E|-\tfrac14\ip{Ax}{x},\qquad\text{so}\qquad \MC(G)=\tfrac12|E|+\tfrac14\INT(-A).
+$$
+A large cut means making $\ip{Ax}{x}$ as negative as possible, so neighbours should have opposite signs.
+
+![A cut. The highlighted edges join vertices with opposite signs, so here $\CUT(G,x)=6$. The positions of the vertices mean nothing; any of the $2^n$ sign vectors is allowed.](figures/cut.svg){#fig-cut width="300px" fig-alt="Eight vertices split into a side with x_i = +1 and a side with x_i = -1; six edges cross between the sides and are highlighted."}
+
+::: {#prp-random}
+## Random cut
+If $x$ is uniform on $\{-1,1\}^n$, then $\E\,\CUT(G,x)=\tfrac12|E|\ge\tfrac12\MC(G)$.
+:::
+
+::: {.proof}
+For $i\ne j$, $\E x_ix_j=0$, and $A_{ii}=0$. So $\E\,\CUT=\frac14\sum_{i,j}A_{ij}=\frac12|E|$. Finally, $\MC(G)\le|E|$.
+:::
+
+This shows that *every* graph has a cut containing at least half of its edges, without constructing one.
+The random cut ignores the graph completely, and $\tfrac12$ is the best that ignoring the graph can guarantee: on a complete bipartite graph $\MC(G)=|E|$, but a random cut still averages $|E|/2$.
+Repeating the experiment and keeping the best cut gives a $(\tfrac12-\varepsilon)$-approximation with high probability. Beating $\tfrac12$ requires using $A$.
+
+## The semidefinite relaxation
+
+A sign is a unit vector in $\R^1$. Letting each $x_i$ be a unit vector $X_i\in S^{n-1}$ instead gives
+$$
+\SDP(A):=\max\Bigl\{\sum_{i,j}A_{ij}\ip{X_i}{X_j}\ :\ X_1,\dots,X_n\in S^{n-1}\Bigr\}\ \ge\ \INT(A),
+$$
+because every sign vector is still feasible (take $X_i=x_ie_1$). Working in dimension $n$ costs nothing, since $n$ vectors always fit in an $n$-dimensional subspace.
+
+::: {#lem-gram}
+## Gram matrices
+$X\in\R^{n\times n}$ is the Gram matrix $X_{ij}=\ip{X_i}{X_j}$ of unit vectors in $\R^n$ if and only if $X\succeq0$ and $X_{ii}=1$ for all $i$. The vectors can be taken to be the columns of $X^{1/2}$.
+:::
+
+::: {.proof}
+If $M$ has columns $X_i$, then $X=M^{\mathsf T}M$ and $\ip{Xa}{a}=\|Ma\|^2\ge0$. Conversely, take $M=X^{1/2}$.
+:::
+
+With $\ip{A}{X}=\operatorname{tr}(AX)$, the relaxation becomes a linear objective over a compact convex set:
+$$
+\SDP(A)=\max\bigl\{\ip{A}{X}:\ X\succeq0,\ X_{ii}=1\ \forall i\bigr\}.
+$$
+
+**What was dropped.** A sign vector gives the rank-one matrix $X=xx^{\mathsf T}$, which is PSD with unit diagonal. So $\INT(A)$ is the *same* problem with the extra constraint $\rank X=1$. The relaxation just forgets the rank constraint, which was the only non-convex ingredient.
+
+::: {#def-sdp}
+## Semidefinite program
+Maximize $\ip{A}{X}$ subject to $X\succeq0$ and $\ip{B_k}{X}=b_k$ for $k=1,\dots,m$.
+Our relaxation is the case $B_k=e_ke_k^{\mathsf T}$, $b_k=1$.
+:::
+
+SDPs can be solved to accuracy $\varepsilon$ in polynomial time, for example by interior-point methods. Two questions remain: how much larger than $\INT(A)$ can $\SDP(A)$ be, and how do we turn vectors back into signs?
+
+## Rounding by a random hyperplane
+
+Given unit vectors $X_1,\dots,X_n$, draw $g\sim N(0,I_n)$ and set $x_i=\sgn\ip{X_i}{g}$.
+The hyperplane $g^\perp$ cuts the sphere into two hemispheres, and each vector takes the sign of its hemisphere.
+Vectors at a small angle usually end up on the same side, and nearly opposite vectors are usually separated.
+
+::: {#lem-identity}
+## Grothendieck's identity
+For $g\sim N(0,I_n)$ and $u,v\in S^{n-1}$,
+$$
+\E\bigl[\sgn\ip{g}{u}\,\sgn\ip{g}{v}\bigr]=\frac{2}{\pi}\arcsin\ip{u}{v}.
+$$
+:::
+
+::: {.proof}
+*Sketch.* Only the projection of $g$ onto $\mathrm{span}\{u,v\}$ matters. That projection is a standard Gaussian in the plane, so its direction is uniform.
+Let $\theta=\arccos\ip{u}{v}$. The two signs differ exactly when the line $g^\perp$ passes between $u$ and $v$ (@fig-wedge), which has probability $\theta/\pi$.
+So the expectation is $(1-\tfrac{\theta}{\pi})-\tfrac{\theta}{\pi}=1-\tfrac{2\theta}{\pi}=\tfrac{2}{\pi}\arcsin(\cos\theta)$.
+:::
+
+![The line $g^\perp$ has a uniformly random direction. It separates $u$ from $v$ exactly when it falls in the shaded double wedge, which covers $2\theta$ of the full $2\pi$.](figures/wedge.svg){#fig-wedge width="380px" fig-alt="Two unit vectors u and v at angle theta, with the double wedge between them shaded and a dashed random line passing through it."}
+
+**Linear vs. sign correlations.** Without signs we would have $\E\ip{g}{u}\ip{g}{v}=\ip{u}{v}$.
+Taking signs replaces the correlation $t$ by $\tfrac{2}{\pi}\arcsin t$ (@fig-arcsine).
+The two agree at $t\in\{-1,0,1\}$. In between, $\arcsin$ is convex on $[0,1]$, so $|\tfrac2\pi\arcsin t|\le|t|$: rounding pulls correlations toward zero.
+That shrinkage is the whole cost of rounding.
+
+## The Goemans–Williamson algorithm
+
+Applying the relaxation to the cut objective gives
+$$
+\SDP(G):=\max\Bigl\{\tfrac14\sum_{i,j}A_{ij}\bigl(1-\ip{X_i}{X_j}\bigr):\ X_i\in S^{n-1}\Bigr\}\ \ge\ \MC(G).
+$$
+If $\theta_{ij}$ is the angle between $X_i$ and $X_j$, each edge contributes $\tfrac12(1-\cos\theta_{ij})\in[0,1]$, so the SDP tries to point neighbours' vectors in opposite directions.
+
+::: {.callout-note appearance="simple" icon="false"}
+## Goemans–Williamson algorithm
+1. Solve $\SDP(G)$ and read off unit vectors $X_1,\dots,X_n$ (the columns of $X^{1/2}$).
+2. Draw $g\sim N(0,I_n)$.
+3. Output the cut $x_i=\sgn\ip{X_i}{g}$.
+:::
+
+Define the Goemans–Williamson constant
+$$
+\alpha:=\min_{0<\theta\le\pi}\ \frac{2}{\pi}\cdot\frac{\theta}{1-\cos\theta}\approx0.8786,
+$$
+which is attained at the root $\theta^*\approx2.33$ of $1-\cos\theta=\theta\sin\theta$. Writing $t=\cos\theta$,
+$$
+\tfrac{2}{\pi}\arccos t\ \ge\ \alpha\,(1-t)\qquad\text{for all }t\in[-1,1].
+$$ {#eq-alpha}
+
+::: {#thm-gw}
+## Goemans–Williamson
+If $(X_i)$ maximizes $\SDP(G)$ and $x$ is its hyperplane rounding, then
+$$
+\E\,\CUT(G,x)\ \ge\ \alpha\,\SDP(G)\ \ge\ \alpha\,\MC(G).
+$$
+:::
+
+::: {.proof}
+Work edge by edge. By @lem-identity, edge $\{i,j\}$ is cut with probability $\theta_{ij}/\pi$, while its contribution to $\SDP(G)$ is $\frac12(1-\cos\theta_{ij})$.
+By @eq-alpha, the first is at least $\alpha$ times the second.
+Since every $A_{ij}\ge0$, summing over edges gives $\E\,\CUT\ge\alpha\SDP(G)$, and $\SDP(G)\ge\MC(G)$.
+:::
+
+::: {#fig-curves layout-ncol="2"}
+![Correlation after sign rounding.](figures/arcsine.svg){#fig-arcsine width="300px" fig-alt="The line t and the curve two over pi arcsine t on the interval from minus one to one; they meet at minus one, zero and one."}
+
+![Cut probability ÷ SDP weight.](figures/ratio.svg){#fig-ratio width="330px" fig-alt="The ratio of theta over pi to one minus cos theta over two, for theta between 1 and pi, with its minimum alpha marked at theta star."}
+
+(a) Rounding turns a correlation $t$ into $\tfrac2\pi\arcsin t$. (b) For an edge whose vectors are at angle $\theta$, its cut probability divided by its SDP weight; the minimum is $\alpha$.
+:::
+
+**Example: the 5-cycle** (@fig-pipeline). The optimal vectors lie in a plane, with $X_k$ at angle $4\pi k/5$, so adjacent vectors are $144^\circ$ apart.
+Thus $\SDP(C_5)=\tfrac52(1-\cos\tfrac{4\pi}{5})=\tfrac{25+5\sqrt5}{8}\approx4.52$, but $\MC(C_5)=4$, since an odd cycle cannot be cut completely.
+Each edge is cut with probability $0.8$, so $\E\,\CUT=4$. No cut can exceed $4$, so *every* hyperplane gives a maximum cut here.
+The ratio $4/4.52\approx0.884$ shows that the relaxation itself can overshoot. Feige and Schechtman found graphs where this gap approaches $\alpha$, so comparing against $\SDP(G)$ cannot give a better constant.
+
+**Where the loss is.** Each $X_i$ really is a unit vector, so all of the loss comes from rounding, as measured by @eq-alpha.
+The worst edge has $\theta^*\approx2.33$ rad ($\approx134^\circ$): the SDP credits it $0.845$, but rounding cuts it only with probability $0.742$.
+
+**From expectation to high probability.** Let $Y=|E|-\CUT\ge0$, so $\E Y\le|E|-\alpha\SDP$. @prp-random gives $|E|\le2\SDP$, and Markov's inequality applied to $Y$ gives
+$$
+\Pr\bigl[\CUT<(\alpha-\varepsilon)\SDP\bigr]\ \le\ \frac{|E|-\alpha\SDP}{|E|-(\alpha-\varepsilon)\SDP}\ \le\ 1-\frac{\varepsilon\SDP}{|E|}\ \le\ 1-\frac{\varepsilon}{2}.
+$$
+Repeating $O(\varepsilon^{-1}\log(1/\eta))$ times and keeping the best cut gives an $(\alpha-\varepsilon)$-approximation with probability at least $1-\eta$.
+
+**Optimality.** Håstad showed that approximating max-cut better than $16/17\approx0.941$ is NP-hard.
+Khot, Kindler, Mossel and O'Donnell showed that beating $\alpha$ is NP-hard if the Unique Games Conjecture holds.
+So Goemans–Williamson is very likely the best possible polynomial-time algorithm.
+
+## Beyond max-cut
+
+For a general symmetric $A$, rounding gives
+$$
+\E\ip{Ax}{x}=\frac{2}{\pi}\sum_{i,j}A_{ij}\arcsin\ip{X_i}{X_j}.
+$$
+When $A$ has entries of both signs, there is no termwise comparison with $\ip{X_i}{X_j}$: the arcsine pulls every term toward $0$, both the helpful ones and the harmful ones.
+
+**The $2/\pi$ bound.** If the arcsine were the identity, we would get $\INT(A)\ge\frac2\pi\SDP(A)$. This is true when $A\succeq0$ (Nesterov).
+The series $\arcsin t=t+\tfrac{t^3}{6}+\tfrac{3t^5}{40}+\cdots$ has nonnegative coefficients, so by the Schur product theorem the entrywise $\arcsin[X]-X$ is PSD whenever $X$ is.
+Hence $\ip{A}{\arcsin[X]}\ge\ip{A}{X}$, and $\INT(A)\ge\E\ip{Ax}{x}\ge\frac2\pi\SDP(A)$.
+
+For bilinear forms with arbitrary signs, the arcsine can be straightened instead: see [Grothendieck's inequality](grothendieck.qmd).
+
+## Takeaways {.unnumbered}
+
+- **Relax:** replacing signs by unit vectors drops only the rank-one constraint, and the problem becomes convex.
+- **Round:** cut with a random hyperplane. By rotation invariance, each pair's outcome depends only on its angle (@lem-identity).
+- **Analyse:** compare the relaxation with the rounding one term at a time. For max-cut the worst ratio is $\alpha\approx0.8786$.
+
+## References {.unnumbered}
+
+- M. X. Goemans and D. P. Williamson, *J. ACM* 42(6), 1995.
+- J. Håstad, *J. ACM* 48(4), 2001.
+- S. Khot, G. Kindler, E. Mossel and R. O'Donnell, *SIAM J. Comput.* 37(1), 2007.
+- U. Feige and G. Schechtman, *Random Structures & Algorithms* 20(3), 2002.
+- Yu. Nesterov, *Optimization Methods and Software* 9, 1998.
